@@ -1,6 +1,6 @@
 /**
- * @file test_toml_table.cpp
- * @brief Unit tests for TOML parsed table class
+ * @file test_values.cpp
+ * @brief Unit tests for TOML parsed value classes.
  * @author Andrew J. P. Garner (https://github.com/ajpgarner)
  * @date 26/12/2026
  * @copyright Copyright (c) 2026 Andrew J. P. Garner
@@ -13,7 +13,7 @@ import tomatl;
 
 namespace TOMatL::Tests {
 
-    TEST(Table, AnyVector) {
+    TEST(Values, AnyVector) {
         AnyVector v;
         v.push_back(std::string("hello"));
         v.push_back(true);
@@ -41,7 +41,7 @@ namespace TOMatL::Tests {
         EXPECT_EQ(vtable.get<std::string>("x"), "something");
     }
 
-    TEST(Table, SubtableArray) {
+    TEST(Values, SubtableArray) {
         TableArray table_array;
         EXPECT_TRUE(table_array.empty());
         EXPECT_EQ(table_array.size(), 0);
@@ -52,7 +52,7 @@ namespace TOMatL::Tests {
         EXPECT_EQ(&table, &table_indexed);
     }
 
-    TEST(Table, AddAndRetrieveValues) {
+    TEST(Values, AddAndRetrieveValues) {
         Table table;
         table.add_value("hello", std::string("world"));
         table.add_value("polymorph", 1337);
@@ -75,7 +75,7 @@ namespace TOMatL::Tests {
         EXPECT_EQ(c_table.get<std::string>("hello"), "world");
     }
 
-    TEST(Table, CloseTable) {
+    TEST(Values, CloseTable) {
         Table table;
         EXPECT_FALSE(table.closed());
         table.add_value("hello", std::string("world"));
@@ -84,7 +84,7 @@ namespace TOMatL::Tests {
         EXPECT_THROW(table.add_value("cheese", std::string("cake")), std::runtime_error);
     }
 
-    TEST(Table, AddAndRetrieveSubtables) {
+    TEST(Values, AddAndRetrieveSubtables) {
         Table table;
         bool did_insertion_once;
         auto& insertion_ref = table.establish_subtable("cakes", &did_insertion_once);
@@ -113,7 +113,7 @@ namespace TOMatL::Tests {
         EXPECT_THROW(table.add_value("cakes", std::string("cheesecake")), std::runtime_error);
     }
 
-    TEST(Table, AddAndRetrieveSubtableArrays) {
+    TEST(Values, AddAndRetrieveSubtableArrays) {
         Table table;
 
         auto& st_array = table.establish_subtable_array("something");
@@ -122,14 +122,14 @@ namespace TOMatL::Tests {
         EXPECT_THROW(table.add_value("something", 1053), std::runtime_error);
     }
 
-    TEST(Table, EstablishIntoArray) {
+    TEST(Values, EstablishIntoArray) {
         Table table;
         auto& array_front = table.add_subtable_in_array("hello");
         auto& alias = table.establish_subtable("hello");
         EXPECT_EQ(&array_front, &alias);
     }
 
-    TEST(Table, GetOrAddRecursive) {
+    TEST(Values, GetOrAddRecursive) {
         std::array<const std::string_view, 3> key_list = {"top", "middle", "bottom"};
 
         Table table;

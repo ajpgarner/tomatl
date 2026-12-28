@@ -11,8 +11,8 @@ endif()
 # Unit tests
 add_executable(tomatl_tests
     src/test_parser.cpp
-    src/test_table.cpp
     src/test_unicode.cpp
+    src/test_values.cpp
 )
 
 # Link libraries for unit tests

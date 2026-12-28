@@ -9,8 +9,7 @@
 export module tomatl:parser;
 
 import std;
-import :any_vector;
-import :table;
+import :values;
 
 export namespace TOMatL {
 

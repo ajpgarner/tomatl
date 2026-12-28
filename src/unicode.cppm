@@ -10,7 +10,8 @@ export module tomatl:unicode;
 import std;
 
 export namespace TOMatL {
-/// @brief Encodes a Unicode point to a UTF-8 std::string
+
+    /// @brief Encodes a Unicode point to a UTF-8 std::string
     constexpr std::expected<std::string, std::error_code> unicode_point_to_utf8(const std::uint32_t point) noexcept {
         std::expected<std::string, std::error_code> output;
         if (point > 0x10ffff || (point >= 0xd800 && point <= 0xdfff)) {
