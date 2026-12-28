@@ -20,3 +20,6 @@ target_link_libraries(tomatl_tests PRIVATE
     tomatl
     GTest::gtest_main
 )
+
+# Tests must also be considered for module resolution
+set_target_properties(tomatl_tests PROPERTIES CXX_SCAN_FOR_MODULES ON)

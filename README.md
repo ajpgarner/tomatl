@@ -1,2 +1,3 @@
-# tomatl
-Simple C++ TOML parser
+# TOMatL
+Simple C++ TOML parser.
+
