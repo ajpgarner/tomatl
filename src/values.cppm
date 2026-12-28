@@ -9,6 +9,7 @@
 export module tomatl:values;
 
 import std;
+import :date_parser;
 
 export namespace TOMatL {
 
@@ -21,6 +22,12 @@ export namespace TOMatL {
         std::size_t idx;
     };
 
+    // struct OffsetDateTime {
+    //     DateTime date_time;
+    //     std::chrono::minutes offset;
+    // };
+
+
     /// @brief Represents an object with dynamic type.
     /// Produced by parsing TOML.
     using AnyValue = std::variant<
@@ -28,6 +35,9 @@ export namespace TOMatL {
          bool,
          std::int64_t,
          double,
+         DateTime,
+         Date,
+         Time,
          TableIdx, // Not valid for singular values; may appear in AnyVector
          AnyVector
     >;
@@ -122,8 +132,8 @@ export namespace TOMatL {
         [[nodiscard]] std::size_t size() const noexcept { return m_subtables.size(); }
         [[nodiscard]] bool empty() const noexcept { return m_subtables.empty(); }
 
-        Table& back() noexcept { return *m_subtables.back(); }
-        const Table& back() const noexcept { return *m_subtables.back(); }
+        [[nodiscard]] Table& back() noexcept { return *m_subtables.back(); }
+        [[nodiscard]] const Table& back() const noexcept { return *m_subtables.back(); }
 
     private:
         std::vector<std::unique_ptr<Table>> m_subtables;

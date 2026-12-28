@@ -18,6 +18,7 @@ target_sources(tomatl
         PUBLIC FILE_SET CXX_MODULES
         BASE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/src
         FILES
+        src/date_parser.cppm
         src/tomatl.cppm
         src/parser.cppm
         src/unicode.cppm
@@ -28,6 +29,7 @@ target_sources(tomatl
 target_sources(tomatl
         PRIVATE
         src/any_vector.cpp
+        src/date_parser.cpp
         src/table.cpp
         src/table_array.cpp
         src/parser.cpp

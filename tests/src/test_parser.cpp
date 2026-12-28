@@ -9,6 +9,8 @@
 
 #include <gtest/gtest.h>
 
+#include "utils/datetime_test_utils.h"
+
 import std;
 import tomatl;
 
@@ -324,6 +326,38 @@ v6 = 1e0_5
         EXPECT_EQ(result.get<double>("v4"), 1e10);
         EXPECT_EQ(result.get<double>("v5"), -9876.54321e-12);
         EXPECT_EQ(result.get<double>("v6"), 1e5);
+    }
+
+    TEST(Parser, ParseDatesAndTimes) {
+        auto source = R"(
+v1 = 1999-01-23
+v2 = 10:23:45
+v3 = 10:50
+v4 = 09:12:34.2456
+v5 = 2026-12-28T20:21:01
+)";
+        Parser parser{std::string_view(source)};
+        auto result_ptr = parser();
+        auto& result = *result_ptr;
+
+        EXPECT_EQ(result.subtable_count(), 0);
+        EXPECT_EQ(result.subtable_array_count(), 0);
+        EXPECT_EQ(result.value_entry_count(), 5);
+
+        auto& v1 = result.get<Date>("v1");
+        validate_date(v1, 1999, 1, 23);
+
+        auto& v2 = result.get<Time>("v2");
+        validate_time(v2, 10, 23, 45, 0);
+
+        auto& v3 = result.get<Time>("v3");
+        validate_time(v3, 10, 50, 0, 0);
+
+        auto& v4 = result.get<Time>("v4");
+        validate_time(v4, 9, 12, 34, 245); // truncated 6
+
+        auto& v5 = result.get<DateTime>("v5");
+        validate_datetime(v5, 2026, 12, 28, 20, 21, 01, 0);
     }
 
     TEST(Parser, IgnoreComments) {

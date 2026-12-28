@@ -701,17 +701,31 @@ namespace TOMatL {
                     };
                 }
 
-                // TODO: Check for time format
-
-                // Decide whether to parse as integer or floating point:
-                const auto definitive_number_end = std::min(line.find_first_not_of("+-_0123456789.eE"), line.length());
-                const auto number_str = line.substr(0, definitive_number_end);
-                if (number_str.find_first_of(".eE") == std::string_view::npos) {
-                    line = on_parse_int_begin(line, 10);
-                    err_context = "integer value";
+                std::size_t consumed_reading_datetime;
+                const auto val_as_datetime = DateParser{}(line, &consumed_reading_datetime);
+                if (const DateTime * parsed_datetime = std::get_if<DateTime>(&val_as_datetime); parsed_datetime) {
+                    line.remove_prefix(consumed_reading_datetime);
+                    err_context = "date-time value";
+                    on_read_value_complete(*parsed_datetime);
+                } else if (const Date * parsed_date = std::get_if<Date>(&val_as_datetime); parsed_date) {
+                    line.remove_prefix(consumed_reading_datetime);
+                    err_context = "date value";
+                    on_read_value_complete(*parsed_date);
+                } else if (const Time * parsed_time = std::get_if<Time>(&val_as_datetime); parsed_time) {
+                    line.remove_prefix(consumed_reading_datetime);
+                    err_context = "time value";
+                    on_read_value_complete(*parsed_time);
                 } else {
-                    line = on_parse_double_begin(line);
-                    err_context = "double value";
+                    // Decide whether to parse as integer or floating point:
+                    const auto definitive_number_end = std::min(line.find_first_not_of("+-_0123456789.eE"), line.length());
+                    const auto number_str = line.substr(0, definitive_number_end);
+                    if (number_str.find_first_of(".eE") == std::string_view::npos) {
+                        line = on_parse_int_begin(line, 10);
+                        err_context = "integer value";
+                    } else {
+                        line = on_parse_double_begin(line);
+                        err_context = "double value";
+                    }
                 }
 
                 // TODO: Check for required value (but non-provided)
@@ -740,7 +754,7 @@ namespace TOMatL {
                 }
                 continue_loop = !line.empty() && !line.starts_with('#');
                 continue;
-            } // TODO: Also inline tables
+            }
 
             // Otherwise, we should not have any further characters here
             throw std::runtime_error{
@@ -851,8 +865,6 @@ namespace TOMatL {
         on_read_value_complete(value);
         return line;
     }
-
-
 
     std::pair<bool, std::string_view> Parser::parse_line_ml_string(std::string_view line) {
         // @pre m_state == ParserState::MultilineString
