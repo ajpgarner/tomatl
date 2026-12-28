@@ -335,6 +335,8 @@ v2 = 10:23:45
 v3 = 10:50
 v4 = 09:12:34.2456
 v5 = 2026-12-28T20:21:01
+v6 = 2020-11-28T20:21:01Z
+v7 = 2021-10-28T20:21:01-10:00
 )";
         Parser parser{std::string_view(source)};
         auto result_ptr = parser();
@@ -342,7 +344,7 @@ v5 = 2026-12-28T20:21:01
 
         EXPECT_EQ(result.subtable_count(), 0);
         EXPECT_EQ(result.subtable_array_count(), 0);
-        EXPECT_EQ(result.value_entry_count(), 5);
+        EXPECT_EQ(result.value_entry_count(), 7);
 
         auto& v1 = result.get<Date>("v1");
         validate_date(v1, 1999, 1, 23);
@@ -358,6 +360,12 @@ v5 = 2026-12-28T20:21:01
 
         auto& v5 = result.get<DateTime>("v5");
         validate_datetime(v5, 2026, 12, 28, 20, 21, 01, 0);
+
+        auto& v6 = result.get<OffsetDateTime>("v6");
+        validate_datetime(v6.date_time, 2020, 11, 28, 20, 21, 01, 0);
+
+        auto& v7 = result.get<OffsetDateTime>("v7");
+        validate_datetime(v7.date_time, 2021, 10, 28, 20, 21, 01, 0);
     }
 
     TEST(Parser, IgnoreComments) {

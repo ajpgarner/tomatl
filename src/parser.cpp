@@ -703,18 +703,26 @@ namespace TOMatL {
 
                 std::size_t consumed_reading_datetime;
                 const auto val_as_datetime = DateParser{}(line, &consumed_reading_datetime);
-                if (const DateTime * parsed_datetime = std::get_if<DateTime>(&val_as_datetime); parsed_datetime) {
+                if (const auto * parsed_datetime = std::get_if<DateTime>(&val_as_datetime);
+                        parsed_datetime) {
                     line.remove_prefix(consumed_reading_datetime);
                     err_context = "date-time value";
                     on_read_value_complete(*parsed_datetime);
-                } else if (const Date * parsed_date = std::get_if<Date>(&val_as_datetime); parsed_date) {
+                } else if (const auto * parsed_date = std::get_if<Date>(&val_as_datetime);
+                        parsed_date) {
                     line.remove_prefix(consumed_reading_datetime);
                     err_context = "date value";
                     on_read_value_complete(*parsed_date);
-                } else if (const Time * parsed_time = std::get_if<Time>(&val_as_datetime); parsed_time) {
+                } else if (const auto * parsed_time = std::get_if<Time>(&val_as_datetime);
+                        parsed_time) {
                     line.remove_prefix(consumed_reading_datetime);
                     err_context = "time value";
                     on_read_value_complete(*parsed_time);
+                } else if (const auto * parsed_offset_datetime = std::get_if<OffsetDateTime>(&val_as_datetime);
+                        parsed_offset_datetime) {
+                    line.remove_prefix(consumed_reading_datetime);
+                    err_context = "offset date-time value";
+                    on_read_value_complete(*parsed_offset_datetime);
                 } else {
                     // Decide whether to parse as integer or floating point:
                     const auto definitive_number_end = std::min(line.find_first_not_of("+-_0123456789.eE"), line.length());

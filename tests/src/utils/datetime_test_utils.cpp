@@ -30,6 +30,14 @@ namespace TOMatL::Tests {
         EXPECT_EQ(time.subseconds(), std::chrono::milliseconds(ms));
     }
 
+    void validate_offset(const std::chrono::minutes& offset, const bool positive,
+            const std::int32_t hour, const std::int32_t minute) {
+        const std::int32_t sign = positive ? 1 : -1;
+        const auto offset_hours = std::chrono::duration_cast<std::chrono::hours>(offset);
+        EXPECT_EQ(offset_hours.count(), sign * hour);
+        EXPECT_EQ((offset - offset_hours).count(), sign * minute);
+    }
+
     void validate_datetime(const DateTime& datetime,
             std::int32_t year, std::int32_t month, std::int32_t day,
             std::int32_t hour, std::int32_t min, std::int32_t sec, std::int32_t ms) {

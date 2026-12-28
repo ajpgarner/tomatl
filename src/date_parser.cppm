@@ -20,6 +20,11 @@ export namespace TOMatL {
     /// @brief Represents a time of day
     using Time = std::chrono::hh_mm_ss<std::chrono::milliseconds>;
 
+    /// @brief Represents a date and time, with a timezone offset.
+    struct OffsetDateTime {
+        DateTime date_time{};
+        std::chrono::minutes offset{};
+    };
 
     /// @brief Helper class, parsers a DateTime, Date or Time from string.
     struct DateParser {
@@ -27,10 +32,11 @@ export namespace TOMatL {
         struct DidNotParse {
             [[nodiscard]] bool operator==(const DidNotParse& rhs) const noexcept = default;
         };
-        using ParseResult = std::variant<DidNotParse, DateTime, Date, Time>;
+        using ParseResult = std::variant<DidNotParse, OffsetDateTime, DateTime, Date, Time>;
 
         static std::optional<Date> parse_date(std::string_view line) noexcept;
         static std::optional<Time> parse_time(std::string_view line, std::size_t * consumed = nullptr) noexcept;
+        static std::optional<std::chrono::minutes> parse_offset(std::string_view line, std::size_t * consumed = nullptr) noexcept;
 
         static ParseResult operator()(std::string_view line, std::size_t * consumed = nullptr) noexcept;
 

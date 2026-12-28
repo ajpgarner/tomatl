@@ -24,7 +24,7 @@ namespace TOMatL::Tests {
             validate_date(parsed_date.value(), year, month, day);
         }
 
-        void assert_parse_time(const std::string_view time_str, std::size_t consumed,
+        void assert_parse_time(const std::string_view time_str, const std::size_t consumed,
                 std::int32_t hour, std::int32_t min, std::int32_t sec, std::int32_t ms) {
             SCOPED_TRACE(testing::Message() << "time_str = " << time_str);
 
@@ -35,9 +35,19 @@ namespace TOMatL::Tests {
             validate_time(time.value(), hour, min, sec, ms);
         }
 
-        void assert_parse_datetime(const std::string_view datetime_str, std::size_t consumed,
-                std::int32_t year, std::int32_t month, std::int32_t day,
-                std::int32_t hour, std::int32_t min, std::int32_t sec, std::int32_t ms) {
+        void assert_parse_offset(const std::string_view offset_str, const std::size_t consumed,
+                                 bool sign, std::int32_t hour, std::int32_t minute) {
+            SCOPED_TRACE(testing::Message() << "offset_str = " << offset_str);
+            std::size_t actual_consumed;
+            auto parsed_offset = DateParser::parse_offset(offset_str, &actual_consumed);
+            ASSERT_TRUE(parsed_offset.has_value());
+            EXPECT_EQ(actual_consumed, consumed);
+            validate_offset(parsed_offset.value(), sign, hour, minute);
+        }
+
+        void assert_parse_datetime(const std::string_view datetime_str, const std::size_t consumed,
+               std::int32_t year, std::int32_t month, std::int32_t day,
+               std::int32_t hour, std::int32_t min, std::int32_t sec, std::int32_t ms) {
             SCOPED_TRACE(testing::Message() << "datetime_str = " << datetime_str);
 
             std::size_t actual_consumed;
@@ -46,6 +56,22 @@ namespace TOMatL::Tests {
             EXPECT_EQ(actual_consumed, consumed);
             const auto& datetime = std::get<DateTime>(parsed_datetime);
             validate_datetime(datetime, year, month, day, hour, min, sec, ms);
+        }
+
+        void assert_parse_offset_datetime(const std::string_view datetime_str, std::size_t consumed,
+            std::int32_t year, std::int32_t month, std::int32_t day,
+            std::int32_t hour, std::int32_t min, std::int32_t sec, std::int32_t ms,
+            bool offset_sign, std::int32_t offset_hours, std::int32_t offset_minutes
+            ) {
+            SCOPED_TRACE(testing::Message() << "datetime_str = " << datetime_str);
+
+            std::size_t actual_consumed;
+            auto parsed_datetime = DateParser::operator()(datetime_str, &actual_consumed);
+            ASSERT_TRUE(std::holds_alternative<OffsetDateTime>(parsed_datetime));
+            EXPECT_EQ(actual_consumed, consumed);
+            const auto& offset_datetime = std::get<OffsetDateTime>(parsed_datetime);
+            validate_datetime(offset_datetime.date_time, year, month, day, hour, min, sec, ms);
+            validate_offset(offset_datetime.offset, offset_sign, offset_hours, offset_minutes);
         }
     }
 
@@ -109,7 +135,6 @@ namespace TOMatL::Tests {
         assert_parse_time("11:22:33.05", 11, 11, 22, 33, 50);
         assert_parse_time("23:59:59.999", 12, 23, 59, 59, 999);
 
-
         // Bad hours
         EXPECT_FALSE(DateParser::parse_time("").has_value());
         EXPECT_FALSE(DateParser::parse_time("1").has_value());
@@ -144,6 +169,14 @@ namespace TOMatL::Tests {
         EXPECT_FALSE(DateParser::parse_time("10:30:15.x").has_value());
     }
 
+    TEST(DateParser, Offset) {
+        assert_parse_offset("Z", 1, true, 0, 0);
+        assert_parse_offset("+00:00", 6, true, 0, 0);
+        assert_parse_offset("-00:00", 6, false, 0, 0);
+        assert_parse_offset("+10:30", 6, true, 10, 30);
+        assert_parse_offset("-08:15", 6, false, 8, 15);
+    }
+
     TEST(DateParser, Parse) {
         std::size_t consumed;
         auto expect_date = DateParser::operator()("2012-12-25", &consumed);
@@ -171,5 +204,47 @@ namespace TOMatL::Tests {
         assert_parse_datetime("2010-10-15 09:45 trailing", 16,
             2010, 10, 15, 9, 45, 0, 0);
 
+        assert_parse_offset_datetime("2023-07-12T15:25:15Z", 20,
+            2023, 7, 12, 15, 25, 15, 0,
+            true, 0,0 );
+        assert_parse_offset_datetime("2023-07-12T15:25:15+02:00", 25,
+            2023, 7, 12, 15, 25, 15, 0,
+            true, 2, 0);
+        assert_parse_offset_datetime("1979-05-27T00:32:00-07:00", 25,
+            1979, 5, 27, 0, 32, 0, 0,
+            false, 7, 0);
+        assert_parse_offset_datetime("2023-07-12T15:25:15.5Z", 22,
+            2023, 7, 12, 15, 25, 15, 500,
+            true, 0, 0);
+        assert_parse_offset_datetime("2023-07-12T15:25:15.1239+05:30", 30,
+            2023, 7, 12, 15, 25, 15, 123,
+            true, 5, 30);
+        assert_parse_offset_datetime("2023-07-12T15:25Z", 17,
+            2023, 7, 12, 15, 25, 0, 0,
+            true, 0, 0);
+        assert_parse_offset_datetime("2023-07-12T15:25-03:30", 22,
+            2023, 7, 12, 15, 25, 0, 0,
+            false, 3, 30);
+        assert_parse_offset_datetime("2023-07-12 15:25:15Z", 20,
+            2023, 7, 12, 15, 25, 15, 0,
+            true, 0, 0);
+        assert_parse_offset_datetime("2023-07-12t15:25:15z", 20,
+            2023, 7, 12, 15, 25, 15, 0,
+            true, 0, 0);
+        assert_parse_offset_datetime("2023-07-12T15:25:15Z # comment", 20,
+            2023, 7, 12, 15, 25, 15, 0,
+            true, 0, 0);
+        assert_parse_offset_datetime("2023-07-12T15:25:15+02:00, \"next\"", 25,
+            2023, 7, 12, 15, 25, 15, 0,
+            true, 2, 0);
+        assert_parse_offset_datetime("2024-01-01T00:30:00+01:00", 25,
+            2024, 1, 1, 0, 30, 0, 0,
+            true, 1, 0);
+        assert_parse_offset_datetime("2024-02-29T23:59:59.999-12:00", 29,
+            2024, 2, 29, 23, 59, 59, 999,
+            false, 12, 0);
+        assert_parse_offset_datetime("1969-12-31T23:59:59.999Z", 24,
+            1969, 12, 31, 23, 59, 59, 999,
+            true, 0, 0);
     }
 }

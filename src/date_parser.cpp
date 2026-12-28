@@ -74,6 +74,13 @@ namespace TOMatL {
             return assert_char<'.'>(line, where);
         }
 
+        [[nodiscard]] constexpr bool peek_offset(const std::string_view line) {
+            if (line.empty()) {
+                return false;
+            }
+            return line.starts_with('z') || line.starts_with('Z') || line.starts_with('+') || line.starts_with('-');
+        }
+
     }
 
     std::optional<Date> DateParser::parse_date(const std::string_view line) noexcept {
@@ -178,6 +185,58 @@ namespace TOMatL {
         return Time{resolved_time};
     }
 
+    std::optional<std::chrono::minutes>
+    DateParser::parse_offset(std::string_view line, std::size_t *consumed) noexcept {
+        // By default, nothing read
+        if (consumed) {*consumed = 0; }
+
+        // Empty string is not an offset
+        if (line.empty()) {
+            return std::nullopt;
+        }
+
+        // Z or z -> no offset
+        if (line.starts_with('z') || line.starts_with('Z')) {
+            if  (consumed) { *consumed = 1; }
+            return std::chrono::minutes{0};
+        }
+
+        // Read + or - sign
+        bool positive;
+        if (line.starts_with('+')) {
+            positive = true;
+        } else if (line.starts_with('-')) {
+            positive = false;
+        } else {
+            // If not + or -, then do not parse or consume
+            return std::nullopt;
+        }
+        line.remove_prefix(1);
+
+        // hh
+        auto parsed_hours = try_read(line.substr(0, 2), 2);
+        if (!parsed_hours.has_value() || (*parsed_hours >= 24)) {
+            return std::nullopt;
+        }
+        // :
+        if (!assert_colon(line, 2)) {
+            return std::nullopt;
+        }
+        // mm
+        const auto parsed_minutes = try_read(line.substr(3, 2), 2);
+        if (!parsed_minutes.has_value()) {
+            return std::nullopt;
+        }
+
+        // Parse time (and add direction)
+        std::chrono::minutes resolved_time{std::chrono::hours{parsed_hours.value()} + std::chrono::minutes{parsed_minutes.value()}};
+        if (!positive) {
+            resolved_time *= -1;
+        }
+        if (consumed) { *consumed = 6; }
+        return resolved_time;
+    }
+
     DateParser::ParseResult DateParser::operator()(std::string_view line, std::size_t * consumed) noexcept {
 
         std::size_t cursor = 0;
@@ -198,20 +257,19 @@ namespace TOMatL {
         line.remove_prefix(cursor);
 
         // Do we have a ' ' or 'T'?
-        if (line.empty() || !(line.starts_with(' ') || line.starts_with('T'))) {
+        if (line.empty() || !(line.starts_with(' ') || line.starts_with('T') || line.starts_with('t'))) {
             // No space or 'T', or nothing at all -> definitely a date.
             if (consumed) { *consumed = cursor; }
             return parsed_date.value();
         }
 
-        bool time_required = line.starts_with('T'); // If you write 'T' you must commit to a time.
+        const bool time_required = line.starts_with('T') || line.starts_with('t'); // If you write 'T' you must commit to a time.
         line.remove_prefix(1);
 
         std::size_t consumed_by_time_parse;
-        auto parsed_time = DateParser::parse_time(line, &consumed_by_time_parse);
+        const auto parsed_time = DateParser::parse_time(line, &consumed_by_time_parse);
         if (!parsed_time.has_value()) {
             if (time_required) {
-
                 return DidNotParse{};
             } else {
                 if (consumed) { *consumed = cursor; } // before the 'T' or ' '
@@ -219,12 +277,28 @@ namespace TOMatL {
             }
         }
         cursor += 1 + consumed_by_time_parse;
+        line.remove_prefix(consumed_by_time_parse);
 
-        // Record whole date-time length:
-        if (consumed) { *consumed = cursor; }
         const DateTime date_time = std::chrono::local_days{parsed_date.value()} + parsed_time.value().to_duration();
-        return date_time;
 
-        // TODO: timezones "Z" or "+HH:MM" vs "-HH:MM".
+        // If no offset, return raw date-time
+        if (!peek_offset(line)) {
+            // Record whole date-time length:
+            if (consumed) { *consumed = cursor; }
+            return date_time;
+        }
+
+        // Otherwise, try and read offset
+        std::size_t consumed_by_offset;
+        const auto parsed_offset = DateParser::parse_offset(line, &consumed_by_offset);
+        if (!parsed_offset.has_value()) {
+            // We committed to reading offset, but offset failed
+            return DidNotParse{};
+        }
+
+        // Return date time with offset
+        cursor += consumed_by_offset;
+        if (consumed) { *consumed = cursor; }
+        return OffsetDateTime{date_time, parsed_offset.value()};
     }
 }

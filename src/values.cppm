@@ -35,6 +35,7 @@ export namespace TOMatL {
          bool,
          std::int64_t,
          double,
+         OffsetDateTime,
          DateTime,
          Date,
          Time,
