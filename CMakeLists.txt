@@ -1,0 +1,35 @@
+# CMAKE requirements and settings
+cmake_minimum_required(VERSION 4.5)
+
+# Project info
+project(TOMATL LANGUAGES C CXX)
+include(GNUInstallDirs)
+
+set(CMAKE_CXX_STANDARD 26)
+
+# First-party code is built as strict ISO C++ (no compiler extensions)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Library definition
+add_library(tomatl STATIC)
+
+# Interface
+target_sources(tomatl
+        PUBLIC FILE_SET CXX_MODULES
+        BASE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/src
+        FILES
+        src/tomatl.cppm
+        src/table.cppm
+        src/parser.cppm
+        src/unicode.cppm
+)
+
+# Implementation
+target_sources(tomatl
+        PRIVATE
+        src/table.cpp
+        src/parser.cpp
+)
+
+# TOMATL Unit tests
+add_subdirectory(tests)
