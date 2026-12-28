@@ -13,7 +13,8 @@ import std;
 import tomatl;
 
 namespace TOMatL::Tests {
-    TEST(TOMLParser, Unescape) {
+
+    TEST(Parser, Unescape) {
         EXPECT_EQ(Parser::unescape("long\\tescaped\\tstring", 0), "long\tescaped\tstring");
         EXPECT_EQ(Parser::unescape("\\nescaped\\nstring", 0), "\nescaped\nstring");
         EXPECT_EQ(Parser::unescape("escaped\\bstring\\b", 0), "escaped\bstring\b");
@@ -29,13 +30,13 @@ namespace TOMatL::Tests {
         EXPECT_EQ(Parser::unescape("All\xc3\xb4 monde!", 0), "All\xc3\xb4 monde!");
     }
 
-    TEST(TOMLParser, ReadNextKeyPlain) {
+    TEST(Parser, ReadNextKeyPlain) {
         constexpr std::string_view str1 = "hello world"; // hello world
         auto [key1_parsed, key1_next] = Parser::read_next_key(str1, 0);
         EXPECT_EQ(key1_parsed, "hello");
         EXPECT_EQ(str1.substr(key1_next), " world");
     }
-    TEST(TOMLParser, ReadNextKeyQuoted) {
+    TEST(Parser, ReadNextKeyQuoted) {
 
         constexpr std::string_view str1 = "\"hello world\""; // "hello world"
         auto [key1_parsed, key1_next] = Parser::read_next_key(str1, 0);
@@ -58,7 +59,7 @@ namespace TOMatL::Tests {
         EXPECT_EQ(str4.substr(key4_next), ".fr");
     }
 
-    TEST(TOMLParser, ReadNextKeyLiteral) {
+    TEST(Parser, ReadNextKeyLiteral) {
         constexpr std::string_view str1 = "'hello \"world\"'"; // 'hello "world"'
         auto [key1_parsed, key1_next] = Parser::read_next_key(str1, 0);
         EXPECT_EQ(key1_parsed, "hello \"world\"");
@@ -70,7 +71,49 @@ namespace TOMatL::Tests {
         EXPECT_EQ(str2.substr(key2_next), " trailing");
     }
 
-    TEST(TOMLParser, ParseStrings) {
+
+    TEST(Parser, ExtractIntegerString) {
+
+        auto [result1, len1] = Parser::extract_integer_string("1234", 10);
+        EXPECT_EQ(result1, "1234");
+        EXPECT_EQ(len1, 4);
+
+        auto [result2, len2] = Parser::extract_integer_string("8785 trail", 10);
+        EXPECT_EQ(result2, "8785");
+        EXPECT_EQ(len2, 4);
+
+        auto [result3, len3] = Parser::extract_integer_string("+4567 trail", 10);
+        EXPECT_EQ(result3, "4567");
+        EXPECT_EQ(len3, 5);
+
+        auto [result4, len4] = Parser::extract_integer_string("1337c0de trail", 16);
+        EXPECT_EQ(result4, "1337c0de");
+        EXPECT_EQ(len4, 8);
+
+        auto [result5, len5] = Parser::extract_integer_string("DEADBEEF", 16);
+        EXPECT_EQ(result5, "DEADBEEF");
+        EXPECT_EQ(len5, 8);
+
+        auto [result6, len6] = Parser::extract_integer_string("-98765 ", 10);
+        EXPECT_EQ(result6, "-98765");
+        EXPECT_EQ(len6, 6);
+
+        auto [result7, len7] = Parser::extract_integer_string("1_234_567", 10);
+        EXPECT_EQ(result7, "1234567");
+        EXPECT_EQ(len7, 9);
+
+        auto [result8, len8] = Parser::extract_integer_string("0127_3413", 8);
+        EXPECT_EQ(result8, "01273413");
+        EXPECT_EQ(len8, 9);
+
+        auto [result9, len9] = Parser::extract_integer_string("001012", 2);
+        EXPECT_EQ(result9, "00101");// 2 is not part of it
+        EXPECT_EQ(len9, 5);
+    }
+
+
+
+    TEST(Parser, ParseStrings) {
         using namespace std::string_literals;
         auto source = R"(v1 = "singular string...\twith unescaping"
 v2 = 'Here is a raw string'
@@ -95,7 +138,7 @@ Also continues...'''
         EXPECT_EQ(result.get<std::string>("v4"), "Multiline literal // string\nAlso continues...");
     }
 
-    TEST(TOMLParser, ParseBool) {
+    TEST(Parser, ParseBool) {
         auto source = R"(v1 = true
 v2 = false
 v3 = "true"
@@ -113,7 +156,7 @@ v3 = "true"
         EXPECT_EQ(result.get<std::string>("v3"), "true"); // i.e. not a bool
     }
 
-    TEST(TOMLParser, ParseInteger) {
+    TEST(Parser, ParseInteger) {
         auto source = R"(v1 = 1234
 v2 = +4567
 v3 = -9876
@@ -143,7 +186,7 @@ v8 = 0b00100010
 
 // Needs <cmath> and <limits>
 
-    TEST(TOMLParser, ParseDoubleSpecial) {
+    TEST(Parser, ParseDoubleSpecial) {
         auto source = R"(v1 = inf
 v2 = +inf
 v3 = -inf
@@ -170,7 +213,7 @@ v6 = -nan
         EXPECT_TRUE(std::signbit(result.get<double>("v6")));
     }
 
-    TEST(TOMLParser, ParseDoubleFractional) {
+    TEST(Parser, ParseDoubleFractional) {
         auto source = R"(v1 = 1.0
 v2 = +1.0
 v3 = -1.0
@@ -196,7 +239,7 @@ v7 = 1.000
         EXPECT_EQ(result.get<double>("v7"), 1.0);
     }
 
-    TEST(TOMLParser, ParseDoubleZeros) {
+    TEST(Parser, ParseDoubleZeros) {
         auto source = R"(v1 = 0.0
 v2 = +0.0
 v3 = -0.0
@@ -227,7 +270,7 @@ v6 = 0.0e-10
         EXPECT_FALSE(std::signbit(result.get<double>("v6")));
     }
 
-    TEST(TOMLParser, ParseDoubleExponent) {
+    TEST(Parser, ParseDoubleExponent) {
         auto source = R"(v1 = 5e22
 v2 = 5E22
 v3 = 5e+22
@@ -259,7 +302,7 @@ v10 = 1e00
         EXPECT_EQ(result.get<double>("v10"), 1.0);
     }
 
-    TEST(TOMLParser, ParseDoubleUnderscores) {
+    TEST(Parser, ParseDoubleUnderscores) {
         auto source = R"(v1 = 1_000.0
 v2 = 224_617.445_991_228
 v3 = 1_2_3.4_5_6
@@ -283,7 +326,7 @@ v6 = 1e0_5
         EXPECT_EQ(result.get<double>("v6"), 1e5);
     }
 
-    TEST(TOMLParser, IgnoreComments) {
+    TEST(Parser, IgnoreComments) {
         auto source = R"(# Ignore this comment
 hello = "world" # This comment is also ignored
 second = "value"
@@ -308,7 +351,7 @@ Even after terminus""" # But this is.
         EXPECT_EQ(v3, expected_v3);
     }
 
-    TEST(TOMLParser, Subtables) {
+    TEST(Parser, Subtables) {
         auto source = R"( # Main table
 a = "hello"
 b.x = "world"
@@ -343,7 +386,7 @@ z = "even deeper"
         EXPECT_EQ(tableD.get<std::string>("z"), "even deeper");
     }
 
-    TEST(TOMLParser, SubtableArraysDirect) {
+    TEST(Parser, SubtableArraysDirect) {
         auto source = R"(
 [[arr]]
 x = "first"
@@ -411,7 +454,7 @@ z = "also nesting"
         EXPECT_EQ(t3_y2.get<std::string>("z"), "also nesting");
     }
 
-    TEST(TOMLParser, InlineArraysPlain) {
+    TEST(Parser, InlineArraysPlain) {
         auto source = R"(
 a = [1, "hello\tworld", true, 2.3, 'literal']
 b_empty = []
@@ -436,7 +479,7 @@ b_empty = []
         EXPECT_TRUE(empty_array.empty());
     }
 
-    TEST(TOMLParser, InlineArraysMultiLine) {
+    TEST(Parser, InlineArraysMultiLine) {
         auto source = R"(
 split = [
 "leading", 134,
@@ -462,7 +505,7 @@ split = [
         EXPECT_EQ(array.at<double>(4), 10.2);
     }
 
-    TEST(TOMLParser, InlineArraysNested) {
+    TEST(Parser, InlineArraysNested) {
         auto source = R"(
 nest = [[1], [2, 3], "cake"]
 ml_nest = [
@@ -496,7 +539,7 @@ ml_nest = [
         EXPECT_EQ(ml_nest2.at<std::int64_t>(2), 7);
     }
 
-    TEST(TOMLParser, InlineTables) {
+    TEST(Parser, InlineTables) {
         auto source = R"(
 inline_table = { a = "hello", b.x = "world", b.y = 10 }
 )";
@@ -524,7 +567,7 @@ inline_table = { a = "hello", b.x = "world", b.y = 10 }
     }
 
 
-    TEST(TOMLParser, InlineTablesInSubtable) {
+    TEST(Parser, InlineTablesInSubtable) {
         auto source = R"(
 [some_subtable]
 inline_table = { a = "hello", b.x = "world", b.y = 10 }
@@ -558,7 +601,7 @@ inline_table = { a = "hello", b.x = "world", b.y = 10 }
     }
 
 
-    TEST(TOMLParser, InlineTablesMultilineNesting) {
+    TEST(Parser, InlineTablesMultilineNesting) {
         auto source = R"(
 inline_table = {
     a = "hello", b = {
@@ -592,7 +635,7 @@ inline_table = {
         EXPECT_EQ(inline_table.get<std::string>("c"), "post");
     }
 
-    TEST(TOMLParser, InlineTablesContainingArrays) {
+    TEST(Parser, InlineTablesContainingArrays) {
         auto source = R"(
 inline_table = {
     a = "cheesecake",
@@ -630,7 +673,7 @@ inline_table = {
         EXPECT_EQ(nested_subtable.get<std::string>("y"), "world");
     }
 
-    TEST(TOMLParser, InlineTablesContainedInArrays) {
+    TEST(Parser, InlineTablesContainedInArrays) {
         auto source = R"(
 top_array = [
     { name = "Steven", age = 42 },

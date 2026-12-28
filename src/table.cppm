@@ -9,96 +9,11 @@
 export module tomatl:table;
 
 import std;
+import :any_vector;
 
 export namespace TOMatL {
-    // using DateTime = std::chrono::local_time<std::chrono::milliseconds>;
-    // using Date = std::chrono::year_month_day;
-    // using Time = std::chrono::hh_mm_ss<std::chrono::nanoseconds>;
-    // struct OffsetDateTime {
-    //     DateTime date_time;
-    //     std::chrono::minutes offset;
-    // };
 
     class Table;
-
-    /// @brief Reference to a table, if part of an AnyVector
-    struct TableIdx {
-        std::size_t idx;
-    };
-
-    class AnyVector;
-
-    /// @brief Represents an object with dynamic type.
-    /// Produced by parsing TOML
-    using AnyValue = std::variant<
-         std::string,
-         bool,
-         std::int64_t,
-         double,
-         TableIdx, // Not valid for singular values; may appear in AnyVector
-         AnyVector
-    >;
-
-    /// @brief Represents a vector of objects of dynamic type.
-    /// Produced by parsing TOML
-    class AnyVector {
-    public:
-        AnyVector() noexcept;
-        AnyVector(const AnyVector& rhs) = delete;
-        constexpr AnyVector(AnyVector&& rhs) noexcept {
-            swap(*this, rhs);
-        }
-        ~AnyVector() noexcept;
-
-        AnyVector& operator=(const AnyVector& rhs) = delete;
-        constexpr AnyVector& operator=(AnyVector&& rhs) noexcept {
-            swap(*this, rhs);
-            return *this;
-        }
-
-
-        AnyValue& push_back(AnyValue val);
-        Table& push_back(std::unique_ptr<Table> table);
-
-        // [[nodiscard]] constexpr AnyValue& operator[](const std::size_t index) noexcept { return m_values[index]; }
-        // [[nodiscard]] constexpr const AnyValue& operator[](const std::size_t index) const noexcept { return m_values[index]; }
-
-        template<typename expected>
-        [[nodiscard]] constexpr expected& at(const std::size_t index) {
-            auto& variant = m_values[index];
-            if (auto val_ptr = get_if<expected>(&variant); val_ptr) {
-                return *val_ptr;
-            }
-            throw std::runtime_error{std::format("Element at index {} was not of expected type.", index)};
-        }
-
-        template<typename expected>
-        [[nodiscard]] constexpr const expected& at(const std::size_t index) const {
-            auto& variant = m_values[index];
-            if (const auto val_ptr = get_if<expected>(&variant); val_ptr) {
-                return *val_ptr;
-            }
-            throw std::runtime_error{std::format("Element at index {} was not of expected type.", index)};
-        }
-        [[nodiscard]] constexpr bool empty() const noexcept { return m_values.empty(); }
-        [[nodiscard]] constexpr std::size_t size() const noexcept { return m_values.size(); }
-
-        friend constexpr void swap(AnyVector& lhs, AnyVector& rhs) noexcept {
-            using std::swap;
-            swap(lhs.m_values, rhs.m_values);
-            swap(lhs.m_tables, rhs.m_tables);
-        }
-
-    private:
-        std::vector<AnyValue> m_values;
-        std::vector<Table*> m_tables;
-    };
-
-    template<> [[nodiscard]] TableIdx& AnyVector::at<TableIdx>(std::size_t index) = delete;
-    template<> [[nodiscard]] const TableIdx& AnyVector::at<TableIdx>(std::size_t index) const = delete;
-
-    template<> [[nodiscard]] Table& AnyVector::at<Table>(std::size_t index);
-    template<> [[nodiscard]] const Table& AnyVector::at<Table>(std::size_t index) const;
 
     class TableArray {
     public:
@@ -121,6 +36,7 @@ export namespace TOMatL {
     };
 
     class Table {
+
     private:
         template<typename T, typename Self>
         using like_const_t = std::conditional_t<std::is_const_v<Self>, const T, T>;
@@ -212,7 +128,6 @@ export namespace TOMatL {
             return table_array.emplace_back();
         }
 
-
         /// @brief Descend through subtables, creating if missing.
         /// @pre Final element of key must *not* indicate a table array.
         /// @param iter The first element of the key
@@ -270,8 +185,5 @@ export namespace TOMatL {
         std::map<std::string, TableArray, std::less<>> m_array_subtables;
         bool m_closed = false;
     };
-
-
-
-
 }
+

@@ -12,9 +12,10 @@ endif()
 add_executable(tomatl_tests
     src/test_parser.cpp
     src/test_table.cpp
+    src/test_unicode.cpp
 )
 
-# Link
+# Link libraries for unit tests
 target_link_libraries(tomatl_tests PRIVATE
     tomatl
     GTest::gtest_main

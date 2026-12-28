@@ -9,6 +9,7 @@
 export module tomatl:parser;
 
 import std;
+import :any_vector;
 import :table;
 
 export namespace TOMatL {
@@ -43,6 +44,14 @@ export namespace TOMatL {
 
         /// @brief Parses block as a string, converting escape sequences to their byte codes.
         static std::string unescape(std::string_view block, std::size_t line_number);
+
+        /// @brief Consumes the first integer encountered in `line` (in appropriate base).
+        /// Returns a parsable integer string, and the number of characters from line consumed.
+        [[nodiscard]] static std::pair<std::string, std::size_t> extract_integer_string(std::string_view line, std::size_t base);
+
+        /// @brief Consumes the first double encountered in `line` (in appropriate base).
+        /// Returns a parsable double string, and the number of characters from line consumed.
+        [[nodiscard]] static std::pair<std::string, std::size_t> extract_double_string(std::string_view line);
 
     private:
         void parse();

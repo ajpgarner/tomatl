@@ -19,6 +19,7 @@ target_sources(tomatl
         BASE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/src
         FILES
         src/tomatl.cppm
+        src/any_vector.cppm
         src/table.cppm
         src/parser.cppm
         src/unicode.cppm
