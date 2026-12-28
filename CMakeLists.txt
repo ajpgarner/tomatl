@@ -32,5 +32,8 @@ target_sources(tomatl
         src/parser.cpp
 )
 
+# Make sure modules are located
+set_target_properties(tomatl PROPERTIES CXX_SCAN_FOR_MODULES ON)
+
 # TOMATL Unit tests
 add_subdirectory(tests)
