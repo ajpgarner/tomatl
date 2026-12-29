@@ -843,4 +843,80 @@ top_array = [
         EXPECT_EQ(entry1.get<std::string>("name"), "Katie");
         EXPECT_EQ(entry1.get<std::int64_t>("age"), 37);
     }
+
+      TEST(Parser, InlineTablesEmpty) {
+        auto source = R"(
+plain = {}
+space = { }
+newline = {
+}
+comment = { # comment
+}
+nested = { inner = {} }
+in_array = [ {}, { x = 1 }, {} ]
+)";
+        Parser parser{std::string_view(source)};
+        auto result_ptr = parser();
+        auto& result = *result_ptr;
+
+        EXPECT_EQ(result.value_entry_count(), 1); // in_array
+        EXPECT_EQ(result.subtable_count(), 5);
+        EXPECT_EQ(result.subtable_array_count(), 0);
+
+        for (const std::string_view key : {"plain", "space", "newline", "comment"}) {
+            auto& table = result.get<Table>(key);
+            EXPECT_TRUE(table.empty());
+        }
+
+        auto& nested = result.get<Table>("nested");
+        EXPECT_EQ(nested.value_entry_count(), 0);
+        EXPECT_EQ(nested.subtable_count(), 1);
+        EXPECT_TRUE(nested.get<Table>("inner").empty());
+
+        auto& array = result.get<AnyVector>("in_array");
+        ASSERT_EQ(array.size(), 3);
+        EXPECT_TRUE(array.at<Table>(0).empty());
+        EXPECT_EQ(array.at<Table>(1).get<std::int64_t>("x"), 1);
+        EXPECT_TRUE(array.at<Table>(2).empty());
+    }
+
+    TEST(Parser, InlineTablesTrailingComma) {
+        auto source = R"(
+single = { b = 1, }
+multi = {
+    b = 1,
+    c = 2,
+}
+comment = {
+    b = 1, # comment
+    # another comment
+}
+nested = { inner = { b = 1, }, }
+)";
+        Parser parser{std::string_view(source)};
+        auto result_ptr = parser();
+        auto& result = *result_ptr;
+
+        EXPECT_EQ(result.value_entry_count(), 0);
+        EXPECT_EQ(result.subtable_count(), 4);
+        EXPECT_EQ(result.subtable_array_count(), 0);
+
+        auto& single = result.get<Table>("single");
+        EXPECT_EQ(single.value_entry_count(), 1);
+        EXPECT_EQ(single.get<std::int64_t>("b"), 1);
+
+        auto& multi = result.get<Table>("multi");
+        EXPECT_EQ(multi.value_entry_count(), 2);
+        EXPECT_EQ(multi.get<std::int64_t>("b"), 1);
+        EXPECT_EQ(multi.get<std::int64_t>("c"), 2);
+
+        auto& comment = result.get<Table>("comment");
+        EXPECT_EQ(comment.value_entry_count(), 1);
+        EXPECT_EQ(comment.get<std::int64_t>("b"), 1);
+
+        auto& nested = result.get<Table>("nested");
+        EXPECT_EQ(nested.value_entry_count(), 0);
+        EXPECT_EQ(nested.subtable_count(), 1);
+        EXPECT_EQ(nested.get<Table>("inner").get<std::int64_t>("b"), 1);
+    }
 }

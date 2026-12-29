@@ -262,6 +262,11 @@ export namespace TOMatL {
         /// Does not recurse through child tables.
         [[nodiscard]] constexpr std::size_t subtable_array_count() const noexcept { return m_array_subtables.size(); }
 
+        /// @brief True if table has absolutely no children.
+        [[nodiscard]] constexpr bool empty() const noexcept {
+            return m_key_values.empty() && m_subtables.empty() && m_array_subtables.empty();
+        }
+
         /// @brief Signals that no further key-values may be added to this table.
         void close() noexcept { m_closed = true; }
 

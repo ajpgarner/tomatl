@@ -54,8 +54,10 @@ namespace TOMatL::Tests {
 
     TEST(Values, AddAndRetrieveValues) {
         Table table;
+        EXPECT_TRUE(table.empty());
         table.add_value("hello", std::string("world"));
         table.add_value("polymorph", 1337);
+        EXPECT_FALSE(table.empty());
 
         EXPECT_EQ(table.value_entry_count(), 2);
         EXPECT_EQ(table.subtable_count(), 0);

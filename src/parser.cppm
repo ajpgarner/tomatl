@@ -59,6 +59,11 @@ export namespace TOMatL {
         void parse_line_neutral(std::string_view line);
         void parse_line_inline_array_or_table(std::string_view line);
 
+        /// @brief Main parsing loop.
+        /// Usually looking for `key = value` (general, or in tables) or `value` (in array).
+        /// @pre `line` must not contain line breaks.
+        void parse_loop(std::string_view line);
+
         /// @brief Continues the parsing of a multi-line string.
         /// @pre State is MultilineString or MultilineLiteralString
         /// @return First: True if state is still Multiline[Literal]String; Second: remainder of line after parse (or "")
@@ -94,10 +99,8 @@ export namespace TOMatL {
         }
 
 
-        void on_keyed_value_begin(std::string_view line);
 
         std::pair<bool, std::string_view> on_ml_string_begin(std::string_view line, bool literal);
-
 
         std::string_view on_string_value_begin(std::string_view line, bool literal);
 
