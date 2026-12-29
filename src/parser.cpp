@@ -60,7 +60,7 @@ namespace TOMatL {
                 }
                 pos = last_pos;
             }
-            return std::string::npos;
+            return std::string_view::npos;
         }
 
         /// @brief Removes leading whitespace from block.
@@ -466,33 +466,29 @@ namespace TOMatL {
                 parse_line_neutral(line);
                 break;
             case ParserState::InlineArray:
-                parse_line_inline_array(line);
-                break;
             case ParserState::InlineTable:
-                parse_line_inline_table(line);
+                parse_line_inline_array_or_table(line);
                 break;
-            case ParserState::MultilineString: {
-                auto [continues_on_new_line, updated_line] = parse_line_ml_string(line);
-                if (!continues_on_new_line) {
+            case ParserState::MultilineString:
+                if (auto [continues_on_new_line, updated_line] = parse_line_ml_string(line);
+                    !continues_on_new_line) {
                     parse_ml_string_tail(updated_line, "multi-line string");
                 }
-            }   break;
-            case ParserState::MultilineLiteralString: {
-                auto [continues_on_new_line, updated_line] = parse_line_ml_literal_string(line);
-                if (!continues_on_new_line) {
+                break;
+            case ParserState::MultilineLiteralString:
+                if (auto [continues_on_new_line, updated_line] = parse_line_ml_literal_string(line);
+                    !continues_on_new_line) {
                     parse_ml_string_tail(updated_line, "multi-line literal string");
                 }
-            }   break;
+                break;
         }
     }
 
     void Parser::parse_ml_string_tail(const std::string_view line, const std::string_view error_context) {
         switch (m_state) {
             case ParserState::InlineArray:
-                parse_line_inline_array(line);
-                break;
             case ParserState::InlineTable:
-                parse_line_inline_table(line);
+                 parse_line_inline_array_or_table(line);
                 break;
             case ParserState::Neutral:
                 disallow_non_comment_tail(line, error_context);
@@ -596,7 +592,7 @@ namespace TOMatL {
         on_keyed_value_begin(line);
     }
 
-    void Parser::parse_line_inline_array(std::string_view line) {
+    void Parser::parse_line_inline_array_or_table(std::string_view line) {
         // First, skip whitespace if any:
         trim_leading_whitespace(line);
 
@@ -615,30 +611,9 @@ namespace TOMatL {
     }
 
 
-    void Parser::parse_line_inline_table(std::string_view line) {
-        // First, skip whitespace if any:
-        trim_leading_whitespace(line);
-
-        // Early exit if line is entirely empty
-        if (line.empty()) {
-            return;
-        }
-
-        // Early exit if entire line is a comment
-        if (line.starts_with('#')) {
-            return;
-        }
-
-        on_keyed_value_begin(line);
-    }
-
-
-
     std::pair<bool, std::string_view> Parser::parse_line_ml_string(std::string_view line) {
         // @pre m_state == ParserState::MultilineString
-
         // Does line contain terminus?
-        //auto end_of_str = line.find_first_of("\"\"\""); // XXX:
         const auto end_of_str = find_ending_unescaped_triple_quote(line);
         if (end_of_str != std::string_view::npos) {
             m_current_string += Parser::unescape(line.substr(0, end_of_str), m_current_line);
@@ -706,7 +681,7 @@ namespace TOMatL {
                 assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
                 if (auto [continues_on_new_line, line_updated] = on_ml_string_value_begin(line);
                     continues_on_new_line) {
-                    // @post next_line == ""
+                    // @post line_updated == ""
                     return; // Value not finished, but line complete!
                 } else {
                     line = line_updated;

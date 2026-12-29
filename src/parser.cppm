@@ -57,8 +57,8 @@ export namespace TOMatL {
         void parse();
         void parse_line(std::string_view line);
         void parse_line_neutral(std::string_view line);
-        void parse_line_inline_array(std::string_view line);
-        void parse_line_inline_table(std::string_view line);
+        void parse_line_inline_array_or_table(std::string_view line);
+        //void parse_line_inline_table(std::string_view line);
 
         /// @brief Continues inline array/table parse following the closing of a multi-line string.
         /// @pre State was in one of MultilineString or MultilineLiteralString, and just transitioned into one of
