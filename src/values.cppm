@@ -232,7 +232,7 @@ export namespace TOMatL {
         /// @param iter The first element of the key
         /// @param end  One past the end of the final element of the key
         /// @param did_insertion (optional), out-param, writes `true` if final table was inserted (`false` otherwise).
-        /// @returns Reference to the (possibly newly) added subtable.
+        /// @return Reference to the (possibly newly) added subtable.
         template<typename key_iter_t>
         Table& establish_subtable_recursive(key_iter_t iter, const key_iter_t end, bool * did_insertion = nullptr) {
             auto* selected = this;

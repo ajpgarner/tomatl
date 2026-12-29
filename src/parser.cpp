@@ -14,6 +14,7 @@ import :unicode;
 namespace TOMatL {
 
     namespace {
+        /// @brief Find single " that isn't preceded by '\'.
         [[nodiscard]] std::string_view::size_type find_first_unescaped_quote(const std::string_view block) {
             std::size_t pos = 0;
             while ((pos = block.find_first_of("\\\"", pos)) != std::string_view::npos) {
@@ -25,6 +26,8 @@ namespace TOMatL {
             return std::string_view::npos;
         }
 
+        /// @brief  Find three double quotes in a row, ignoring those escaped by `\`.
+        /// This seeks for the string end; it accepts up to two double quotes at the end of the delimited string.
         [[nodiscard]] std::string_view::size_type find_ending_unescaped_triple_quote(const std::string_view block) {
             std::size_t pos = 0;
             while ((pos = block.find_first_of("\\\"", pos)) != std::string_view::npos) {
@@ -45,6 +48,8 @@ namespace TOMatL {
             return std::string_view::npos;
         }
 
+        /// @brief  Find three triple quotes in a row.
+        /// This seeks for the string end; it accepts up to two double quotes at the end of the delimited string.
         [[nodiscard]] std::string_view::size_type find_ending_triple_literal_quote(const std::string_view block) {
             std::size_t pos = 0;
             while ((pos = block.find_first_of('\'', pos)) != std::string_view::npos) {
@@ -59,7 +64,7 @@ namespace TOMatL {
         }
 
         /// @brief Removes leading whitespace from block.
-        /// @returns The number of characters skipped.
+        /// @return The number of characters skipped.
         std::string_view::size_type trim_leading_whitespace(std::string_view& block) {
             const auto line_start = block.find_first_not_of(" \t", 0);
             const auto consumed= std::min(block.size(), line_start);
@@ -469,15 +474,33 @@ namespace TOMatL {
             case ParserState::MultilineString: {
                 auto [continues_on_new_line, updated_line] = parse_line_ml_string(line);
                 if (!continues_on_new_line) {
-                    parse_line(updated_line);
+                    parse_ml_string_tail(updated_line, "multi-line string");
                 }
             }   break;
             case ParserState::MultilineLiteralString: {
                 auto [continues_on_new_line, updated_line] = parse_line_ml_literal_string(line);
                 if (!continues_on_new_line) {
-                    parse_line(updated_line);
+                    parse_ml_string_tail(updated_line, "multi-line literal string");
                 }
             }   break;
+        }
+    }
+
+    void Parser::parse_ml_string_tail(const std::string_view line, const std::string_view error_context) {
+        switch (m_state) {
+            case ParserState::InlineArray:
+                parse_line_inline_array(line);
+                break;
+            case ParserState::InlineTable:
+                parse_line_inline_table(line);
+                break;
+            case ParserState::Neutral:
+                disallow_non_comment_tail(line, error_context);
+                break;
+            default:
+            case ParserState::MultilineString:
+            case ParserState::MultilineLiteralString:
+                throw std::logic_error{"Multi-line string was not closed before its tail was parsed."};
         }
     }
 
@@ -706,6 +729,7 @@ namespace TOMatL {
                 assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
                 line = on_literal_string_value_begin(line);
             } else if (line.starts_with('[')) {
+                trim_leading_whitespace(line);
                 line.remove_prefix(1);
                 on_array_begin();
             }  else if (line.starts_with("]")) {

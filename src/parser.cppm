@@ -37,7 +37,7 @@ export namespace TOMatL {
 
         /// @brief Reads the next defined key in `block`.
         /// @throws if a valid key could not be read.
-        /// @returns std::pair with the extracted key, and the amount of block consumed.
+        /// @return std::pair with the extracted key, and the amount of block consumed.
         /// @pre Preceding whitespace of `block` must have been trimmed
         [[nodiscard]] static std::pair<std::string, std::size_t>
         read_next_key(std::string_view block, std::size_t line_number);
@@ -60,7 +60,20 @@ export namespace TOMatL {
         void parse_line_inline_array(std::string_view line);
         void parse_line_inline_table(std::string_view line);
 
+        /// @brief Continues inline array/table parse following the closing of a multi-line string.
+        /// @pre State was in one of MultilineString or MultilineLiteralString, and just transitioned into one of
+        ///      InlineArray or InlineTable or Neutral
+        /// @pre If in Neutral, line must be effectively empty.
+        void parse_ml_string_tail(std::string_view line, std::string_view error_context);
+
+        /// @brief Continues the parsing of a multi-line string.
+        /// @pre State is MultilineString.
+        /// @return First: True if state is still MultilineString; Second: remainder of line after parse (or "")
         std::pair<bool, std::string_view> parse_line_ml_string(std::string_view line);
+
+        /// @brief Continues the parsing of a multi-line literal string.
+        /// @pre State is MultilineLiteralString.
+        /// @return First: True if state is still MultilineLiteralString; Second: remainder of line after parse (or "")
         std::pair<bool, std::string_view> parse_line_ml_literal_string(std::string_view line);
 
         /// @brief Readers from line into `m_current_key_stack`.
