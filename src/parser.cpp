@@ -222,13 +222,8 @@ namespace TOMatL {
                     std::format("End quote for quoted key not found on line {}", line_number)
                 };
             }
-            // De-escape string, and ensure it's not empty
+            // Unescape key:
             auto unesc_key = unescape(block.substr(1, key_end), line_number);
-            if (unesc_key.empty()) {
-                throw std::invalid_argument{
-                    std::format("A quoted key was empty on line {}", line_number)
-                };
-            }
             return {unesc_key, key_end+2};
         }
 
@@ -238,11 +233,6 @@ namespace TOMatL {
             if (key_end == block.npos) { // No end quote -> error
                 throw std::invalid_argument{
                     std::format("End quote for literal quoted key not found on line {}", line_number)
-                };
-            }
-            if (key_end == 1) { // Empty key -> error
-                throw std::invalid_argument{
-                    std::format("A literal quoted key was empty on line {}", line_number)
                 };
             }
             // Otherwise, take key exactly as is it was provided:
@@ -484,14 +474,13 @@ namespace TOMatL {
                 parse_line_inline_array_or_table(line);
                 break;
             case ParserState::MultilineString:
-            case ParserState::MultilineLiteralString:
+            case ParserState::MultilineLiteralString: {
+                std::string_view err_context = m_state == ParserState::MultilineString ? "multi-line string" : "multi-line literal string";
                 if (auto [continues_on_new_line, updated_line] = parse_line_ml_string(line);
                     !continues_on_new_line) {
-                    parse_ml_string_tail(updated_line,
-                        m_state == ParserState::MultilineString ?
-                            "multi-line string" : "multi-line literal string");
-                }
-                break;
+                    parse_ml_string_tail(updated_line, err_context);
+                    }
+            } break;
         }
     }
 
@@ -504,7 +493,6 @@ namespace TOMatL {
             case ParserState::Neutral:
                 disallow_non_comment_tail(line, error_context);
                 break;
-            default:
             case ParserState::MultilineString:
             case ParserState::MultilineLiteralString:
                 throw std::logic_error{"Multi-line string was not closed before its tail was parsed."};
@@ -706,7 +694,6 @@ namespace TOMatL {
                 assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
                 line = on_string_value_begin(line, true);
             } else if (line.starts_with('[')) {
-                trim_leading_whitespace(line);
                 line.remove_prefix(1);
                 on_array_begin();
             }  else if (line.starts_with("]")) {

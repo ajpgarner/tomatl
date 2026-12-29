@@ -559,6 +559,20 @@ x = 4
         EXPECT_EQ(array[1].get<std::int64_t>("x"), 4);
     }
 
+    TEST(Parser, SubtableEmptyKeys) {
+        // Surprisingly valid by TOML 1.1:
+
+        auto source = R"(
+["".'']
+x = 1337
+)";
+        Parser parser{std::string_view(source)};
+        auto result_ptr = parser();
+        auto& result = *result_ptr;
+        auto& child = result.get<Table>("");
+        auto& grandchild = child.get<Table>("");
+        EXPECT_EQ(grandchild.get<std::int64_t>("x"), 1337);
+    }
 
     TEST(Parser, InlineArraysPlain) {
         auto source = R"(
