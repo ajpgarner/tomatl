@@ -125,6 +125,11 @@ continues to next line"""
 v4 = '''
 Multiline literal // string
 Also continues...'''
+v5 = """
+This multiline string contains "quotes"
+but does not end until I say "so""""
+v6 = '''
+Likewise a 'literal' string has 'quotes''''
 )";
         Parser parser{std::string_view(source)};
         auto result_ptr = parser();
@@ -132,12 +137,14 @@ Also continues...'''
 
         EXPECT_EQ(result.subtable_count(), 0);
         EXPECT_EQ(result.subtable_array_count(), 0);
-        EXPECT_EQ(result.value_entry_count(), 4);
+        EXPECT_EQ(result.value_entry_count(), 6);
 
         EXPECT_EQ(result.get<std::string>("v1"), "singular string...\twith unescaping");
         EXPECT_EQ(result.get<std::string>("v2"), "Here is a raw string");
         EXPECT_EQ(result.get<std::string>("v3"), "Multiline string,\ncontinues to next line");
         EXPECT_EQ(result.get<std::string>("v4"), "Multiline literal // string\nAlso continues...");
+        EXPECT_EQ(result.get<std::string>("v5"), "This multiline string contains \"quotes\"\nbut does not end until I say \"so\"");
+        EXPECT_EQ(result.get<std::string>("v6"), "Likewise a 'literal' string has 'quotes'");
     }
 
     TEST(Parser, ParseBool) {
@@ -608,6 +615,31 @@ inline_table = { a = "hello", b.x = "world", b.y = 10 }
         EXPECT_EQ(inline_table_b.get<std::int64_t>("y"), 10);
     }
 
+    TEST(Parser, InlineTablesMLStrings) {
+        auto source = R"(
+inline_table = { a = """
+Here is a multiline
+\"escaped\" string.""", b = "world", c = '''
+And this is a literal one.''' }
+again = { a = """
+hello""" }
+)";
+        Parser parser{std::string_view(source)};
+        auto result_ptr = parser();
+        auto& result = *result_ptr;
+
+        EXPECT_EQ(result.value_entry_count(), 0);
+        EXPECT_EQ(result.subtable_count(), 2);
+        EXPECT_EQ(result.subtable_array_count(), 0);
+
+        auto& inline_table = result.get<Table>("inline_table");
+        EXPECT_EQ(inline_table.get<std::string>("a"), "Here is a multiline\n\"escaped\" string.");
+        EXPECT_EQ(inline_table.get<std::string>("b"), "world");
+        EXPECT_EQ(inline_table.get<std::string>("c"), "And this is a literal one.");
+
+        auto& again = result.get<Table>("again");
+        EXPECT_EQ(again.get<std::string>("a"), "hello");
+    }
 
     TEST(Parser, InlineTablesInSubtable) {
         auto source = R"(
