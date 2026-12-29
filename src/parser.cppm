@@ -10,6 +10,7 @@ export module tomatl:parser;
 
 import std;
 import :values;
+import :errors;
 
 export namespace TOMatL {
 
@@ -105,6 +106,10 @@ export namespace TOMatL {
         void on_inline_table_begin();
         void on_inline_table_complete();
 
+        template<typename... Args>
+        [[noreturn]] void parse_error(std::string what, Args... args) const {
+            throw ParseError(m_current_line, what, std::forward<Args>(args)...);
+        }
 
         std::pair<Table *, std::string_view> instantaneous_table_key();
 

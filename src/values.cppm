@@ -22,12 +22,6 @@ export namespace TOMatL {
         std::size_t idx;
     };
 
-    // struct OffsetDateTime {
-    //     DateTime date_time;
-    //     std::chrono::minutes offset;
-    // };
-
-
     /// @brief Represents an object with dynamic type.
     /// Produced by parsing TOML.
     using AnyValue = std::variant<

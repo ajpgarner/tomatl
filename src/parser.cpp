@@ -58,6 +58,8 @@ namespace TOMatL {
 
         void assert_comma_not_expected(const bool comma_expected, const std::size_t line_number, const std::string_view err_context) {
             if (comma_expected) {
+                // throw ParseError{line_number, ""
+
                 throw std::runtime_error{
                     std::format("Unexpected {} on line {} (a comma was expected).", err_context, line_number)
                 };

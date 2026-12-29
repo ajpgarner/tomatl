@@ -9,6 +9,7 @@
 export module tomatl;
 
 export import :date_parser;
+export import :errors;
 export import :parser;
 export import :unicode;
 export import :values;
