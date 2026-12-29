@@ -161,11 +161,8 @@ namespace TOMatL {
 
             // Are we skipping whitespace?
             if ((escape_type == '\r') || (escape_type == '\n') || ((escape_type == ' ') || escape_type == '\t')) {
-                const auto end_of_whitespace = block.find_first_not_of("\r\n\t ", next_escape_idx+1);
-                if (end_of_whitespace == std::string_view::npos) {
-                    throw std::runtime_error{std::format("String ended with a trailing backslash (and trailing whitespace) on line {}.", line_number)};
-                }
-                if (!block.substr(next_escape_idx, end_of_whitespace).contains('\n')) {
+                const auto end_of_whitespace = std::min(block.find_first_not_of("\r\n\t ", next_escape_idx+1), block.length());
+                if (!block.substr(next_escape_idx, end_of_whitespace - next_escape_idx).contains('\n')) {
                     throw std::runtime_error{std::format("String contained an unescaped backslash on line {}.", line_number)};
                 }
 

@@ -157,6 +157,9 @@ The quick brown \
 
   fox jumps over \
     the lazy dog."""
+str2 = """
+The end.\
+"""
 )"; // NB: Deliberate whitespace in 'empty lines'
 
         Parser parser{std::string_view(source)};
@@ -165,9 +168,10 @@ The quick brown \
 
         EXPECT_EQ(result.subtable_count(), 0);
         EXPECT_EQ(result.subtable_array_count(), 0);
-        EXPECT_EQ(result.value_entry_count(), 1);
+        EXPECT_EQ(result.value_entry_count(), 2);
 
         EXPECT_EQ(result.get<std::string>("str"), "The quick brown fox jumps over the lazy dog.");
+        EXPECT_EQ(result.get<std::string>("str2"), "The end.");
 
     }
 
