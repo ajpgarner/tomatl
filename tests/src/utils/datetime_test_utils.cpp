@@ -6,9 +6,9 @@
  * @copyright Copyright (c) 2026 Andrew J. P. Garner
  */
 
-#include "datetime_test_utils.h"
-
 #include <gtest/gtest.h>
+
+#include "datetime_test_utils.h"
 
 import std;
 import tomatl;
