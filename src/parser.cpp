@@ -559,6 +559,7 @@ namespace TOMatL {
         // Determine if line defines a [[table array]]
         if (line.starts_with("[[")) {
             line.remove_prefix(2);
+            trim_leading_whitespace(line);
             m_current_table_key_stack.clear();
             const auto table_chars_read = parse_qualified_key(line, "]]");
             std::swap(m_current_table_key_stack, m_current_key_stack);
@@ -575,6 +576,7 @@ namespace TOMatL {
         // Determine if line defines a [table]:
         if (line.starts_with('[')) {
             line.remove_prefix(1);
+            trim_leading_whitespace(line);
             m_current_table_key_stack.clear();
             const auto table_chars_read = parse_qualified_key(line, "]");
             std::swap(m_current_table_key_stack, m_current_key_stack);

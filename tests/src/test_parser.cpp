@@ -503,6 +503,35 @@ z = "also nesting"
         EXPECT_EQ(t3_y2.get<std::string>("z"), "also nesting");
     }
 
+    TEST(Parser, SubtableHeaderWhitespace) {
+        auto source = R"(
+[ a ]
+x = 1
+[ b . "c" ]
+x = 2
+[[ d ]]
+x = 3
+[[ d ]]
+x = 4
+)";
+        Parser parser{std::string_view(source)};
+        auto result_ptr = parser();
+        auto& result = *result_ptr;
+
+        EXPECT_EQ(result.value_entry_count(), 0);
+        EXPECT_EQ(result.subtable_count(), 2); // a and b
+        EXPECT_EQ(result.subtable_array_count(), 1); // d
+
+        EXPECT_EQ(result.get<Table>("a").get<std::int64_t>("x"), 1);
+        EXPECT_EQ(result.get<Table>("b").get<Table>("c").get<std::int64_t>("x"), 2);
+
+        auto& array = result.get<TableArray>("d");
+        ASSERT_EQ(array.size(), 2);
+        EXPECT_EQ(array[0].get<std::int64_t>("x"), 3);
+        EXPECT_EQ(array[1].get<std::int64_t>("x"), 4);
+    }
+
+
     TEST(Parser, InlineArraysPlain) {
         auto source = R"(
 a = [1, "hello\tworld", true, 2.3, 'literal']
