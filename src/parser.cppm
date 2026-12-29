@@ -58,7 +58,11 @@ export namespace TOMatL {
         void parse_line(std::string_view line);
         void parse_line_neutral(std::string_view line);
         void parse_line_inline_array_or_table(std::string_view line);
-        //void parse_line_inline_table(std::string_view line);
+
+        /// @brief Continues the parsing of a multi-line string.
+        /// @pre State is MultilineString or MultilineLiteralString
+        /// @return First: True if state is still Multiline[Literal]String; Second: remainder of line after parse (or "")
+        std::pair<bool, std::string_view> parse_line_ml_string(std::string_view line);
 
         /// @brief Continues inline array/table parse following the closing of a multi-line string.
         /// @pre State was in one of MultilineString or MultilineLiteralString, and just transitioned into one of
@@ -66,15 +70,6 @@ export namespace TOMatL {
         /// @pre If in Neutral, line must be effectively empty.
         void parse_ml_string_tail(std::string_view line, std::string_view error_context);
 
-        /// @brief Continues the parsing of a multi-line string.
-        /// @pre State is MultilineString.
-        /// @return First: True if state is still MultilineString; Second: remainder of line after parse (or "")
-        std::pair<bool, std::string_view> parse_line_ml_string(std::string_view line);
-
-        /// @brief Continues the parsing of a multi-line literal string.
-        /// @pre State is MultilineLiteralString.
-        /// @return First: True if state is still MultilineLiteralString; Second: remainder of line after parse (or "")
-        std::pair<bool, std::string_view> parse_line_ml_literal_string(std::string_view line);
 
         /// @brief Readers from line into `m_current_key_stack`.
         /// @param line The line beginning with a (possibly qualified) key.
@@ -92,18 +87,19 @@ export namespace TOMatL {
             return m_input_file.substr(m_current_literal_string_start, m_current_literal_string_length);
         }
 
+        constexpr void reset_current_literal_string() noexcept {
+            m_current_literal_string_start = std::string_view::npos;
+            m_current_literal_string_length = 0;
+            m_literal_string_start_line = std::string_view::npos;
+        }
+
+
         void on_keyed_value_begin(std::string_view line);
 
-        /// @brief Begins parse of a multi-line string """
-        /// @return True if string continues onto next line
-        std::pair<bool, std::string_view> on_ml_string_value_begin(std::string_view line);
+        std::pair<bool, std::string_view> on_ml_string_begin(std::string_view line, bool literal);
 
-        /// @brief Begins parse of a multi-line string literal '''
-        /// @return True if literal string continues onto next line
-        std::pair<bool, std::string_view> on_ml_literal_string_value_begin(std::string_view line);
 
-        std::string_view on_string_value_begin(std::string_view line);
-        std::string_view on_literal_string_value_begin(std::string_view line);
+        std::string_view on_string_value_begin(std::string_view line, bool literal);
 
         std::string_view on_parse_int_begin(std::string_view line, int base);
         std::string_view on_parse_double_begin(std::string_view line);
@@ -141,9 +137,9 @@ export namespace TOMatL {
         std::vector<InlineChildPtr> m_inline_child_stack;
         bool m_expecting_comma = false;
 
-        std::string m_current_string;
         std::string_view::size_type m_current_literal_string_start = std::string_view::npos;
         std::string_view::size_type m_current_literal_string_length = 0;
+        std::size_t m_literal_string_start_line = std::string_view::npos; //!< First line of literal string (excluding initial skip)
 
         std::string_view m_current_line_ending;
 

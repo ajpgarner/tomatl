@@ -141,7 +141,7 @@ namespace TOMatL {
         do {
             const auto next_escape_idx = block.find('\\', 0);
             // No further escapes found, append to end:
-            if (next_escape_idx == block.npos) {
+            if (next_escape_idx == std::string_view::npos) {
                 output += block;
                 break;
             }
@@ -154,11 +154,28 @@ namespace TOMatL {
 
             // Escape sequence was in fact a singular trailing '\':
             if (full_seq.length() != 2) {
-                output += "\\"; // leave it in!
-                break;
+                throw std::runtime_error{std::format("String ended with a trailing backslash on line {}.", line_number)};
+            }
+            // What did we escape?
+            const char escape_type = full_seq.at(1);
+
+            // Are we skipping whitespace?
+            if ((escape_type == '\r') || (escape_type == '\n') || ((escape_type == ' ') || escape_type == '\t')) {
+                const auto end_of_whitespace = block.find_first_not_of("\r\n\t ", next_escape_idx+1);
+                if (end_of_whitespace == std::string_view::npos) {
+                    throw std::runtime_error{std::format("String ended with a trailing backslash (and trailing whitespace) on line {}.", line_number)};
+                }
+                if (!block.substr(next_escape_idx, end_of_whitespace).contains('\n')) {
+                    throw std::runtime_error{std::format("String contained an unescaped backslash on line {}.", line_number)};
+                }
+
+                // Otherwise, consume up to here...
+                block.remove_prefix(end_of_whitespace);
+                continue;
             }
 
-            if (const char escape_type = full_seq.at(1); escape_type == 'b') {
+            // Otherwise, substitute characters:
+            if (escape_type == 'b') {
                 output += static_cast<char>(0x08); // backspace
             }  else if (escape_type == 't') {
                 output += static_cast<char>(0x09); // tab
@@ -427,7 +444,7 @@ namespace TOMatL {
             auto line = m_input_file.substr(m_cursor, index_eol - m_cursor);
 
             // `\n` and `\r\n` are treated equivalently, but for multiline string literals we must remember which
-            if ((index_eol != m_input_file.npos) && line.ends_with('\r')) {
+            if ((index_eol != std::string_view::npos) && line.ends_with('\r')) {
                 line.remove_suffix(1);
                 m_current_line_ending = "\r\n";
             } else {
@@ -438,7 +455,7 @@ namespace TOMatL {
             parse_line(line);
 
             // Advance cursor (or break loop at end of file)
-            if (index_eol == m_input_file.npos) {
+            if (index_eol == std::string_view::npos) {
                 break;
             }
             m_cursor = index_eol+1;
@@ -470,15 +487,12 @@ namespace TOMatL {
                 parse_line_inline_array_or_table(line);
                 break;
             case ParserState::MultilineString:
+            case ParserState::MultilineLiteralString:
                 if (auto [continues_on_new_line, updated_line] = parse_line_ml_string(line);
                     !continues_on_new_line) {
-                    parse_ml_string_tail(updated_line, "multi-line string");
-                }
-                break;
-            case ParserState::MultilineLiteralString:
-                if (auto [continues_on_new_line, updated_line] = parse_line_ml_literal_string(line);
-                    !continues_on_new_line) {
-                    parse_ml_string_tail(updated_line, "multi-line literal string");
+                    parse_ml_string_tail(updated_line,
+                        m_state == ParserState::MultilineString ?
+                            "multi-line string" : "multi-line literal string");
                 }
                 break;
         }
@@ -616,36 +630,25 @@ namespace TOMatL {
     std::pair<bool, std::string_view> Parser::parse_line_ml_string(std::string_view line) {
         // @pre m_state == ParserState::MultilineString
         // Does line contain terminus?
-        const auto end_of_str = find_ending_unescaped_triple_quote(line);
-        if (end_of_str != std::string_view::npos) {
-            m_current_string += Parser::unescape(line.substr(0, end_of_str), m_current_line);
-            line.remove_prefix(end_of_str + 3);
-            on_read_value_complete(m_current_string);
-            m_state = m_inline_child_stack.empty() ? ParserState::Neutral :
-                std::holds_alternative<AnyVector*>(m_inline_child_stack.back()) ?
-                    ParserState::InlineArray : ParserState::InlineTable;
-            m_expecting_comma = (m_state != ParserState::Neutral);
-            return {false, line}; //  String is complete.
-        } else {
-            m_current_string += Parser::unescape(line, m_current_line);
-            m_current_string += m_current_line_ending; // \n or \r\n is part of the string...
-            return {true, ""}; // Will continue onto next line...
-        }
-    }
+        const bool literal = (m_state == ParserState::MultilineLiteralString);
 
-    std::pair<bool, std::string_view> Parser::parse_line_ml_literal_string(std::string_view line) {
-        // @pre m_state == ParserState::MultilineLiteralString
+        const auto end_of_str = literal ? find_ending_triple_literal_quote(line) : find_ending_unescaped_triple_quote(line);
 
-        // Does line contain terminus?
-        auto end_of_str = find_ending_triple_literal_quote(line);
         if (end_of_str != std::string_view::npos) {
             m_current_literal_string_length += end_of_str;
             line.remove_prefix(end_of_str + 3);
-            on_read_value_complete(std::string(current_literal_string()));
+
+            on_read_value_complete(
+                literal ? std::string{current_literal_string()}
+                    : unescape(current_literal_string(), m_literal_string_start_line)
+                );
+            reset_current_literal_string();
+
             m_state = m_inline_child_stack.empty() ? ParserState::Neutral :
                 std::holds_alternative<AnyVector*>(m_inline_child_stack.back()) ?
                     ParserState::InlineArray : ParserState::InlineTable;
             m_expecting_comma = (m_state != ParserState::Neutral);
+
             return {false, line}; // String is complete.
         } else {
             m_current_literal_string_length += line.length();
@@ -681,7 +684,7 @@ namespace TOMatL {
             if (line.starts_with("\"\"\"")) { // Multi-line string
                 err_context = "multi-line string value";
                 assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
-                if (auto [continues_on_new_line, line_updated] = on_ml_string_value_begin(line);
+                if (auto [continues_on_new_line, line_updated] = on_ml_string_begin(line, false);
                     continues_on_new_line) {
                     // @post line_updated == ""
                     return; // Value not finished, but line complete!
@@ -691,7 +694,7 @@ namespace TOMatL {
             } else if (line.starts_with("'''")) { // Multi-line literal string
                 err_context = "multi-line literal string value";
                 assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
-                if (auto [continues_on_new_line, line_updated] = on_ml_literal_string_value_begin(line);
+                if (auto [continues_on_new_line, line_updated] = on_ml_string_begin(line, true);
                     continues_on_new_line) {
                     return; // Value not finished, but line complete!
                 } else {
@@ -700,11 +703,11 @@ namespace TOMatL {
             } else if (line.starts_with('"')) { // Inline string
                 err_context = "string value";
                 assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
-                line = on_string_value_begin(line);
+                line = on_string_value_begin(line, false);
             } else if (line.starts_with('\'')) { // Inline literal string
                 err_context = "literal string value";
                 assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
-                line = on_literal_string_value_begin(line);
+                line = on_string_value_begin(line, true);
             } else if (line.starts_with('[')) {
                 trim_leading_whitespace(line);
                 line.remove_prefix(1);
@@ -865,66 +868,46 @@ namespace TOMatL {
         } while (continue_loop); // XXX: Allow for repetition
     }
 
-    std::pair<bool, std::string_view> Parser::on_ml_string_value_begin(std::string_view line) {
-        line.remove_prefix(3); // """
-        m_state = ParserState::MultilineString;
-        m_current_string = "";
+    std::pair<bool, std::string_view> Parser::on_ml_string_begin(std::string_view line, bool literal) {
+        line.remove_prefix(3); /// """ or '''
+        m_state = literal ? ParserState::MultilineLiteralString : ParserState::MultilineString;
 
-        // If immediately followed by new line, we elide:
-        if (line.empty()) {
-            return {true, ""}; // Continue onto next line...
-        }
-
-        // Otherwise, consume the rest of this line as if it were part of a string:
-        return parse_line_ml_string(line);
-    }
-
-    std::pair<bool, std::string_view> Parser::on_ml_literal_string_value_begin(std::string_view line) {
-        line.remove_prefix(3); // '''
-        m_state = ParserState::MultilineLiteralString;
-
+        // Record start of literal string for parse
         m_current_literal_string_start = (line.data() - m_input_file.data());
         m_current_literal_string_length = 0;
+        m_literal_string_start_line = m_current_line;
 
         // If immediately followed by new line, we elide:
         if (line.empty()) {
             m_current_literal_string_start += m_current_line_ending.length();
+            m_literal_string_start_line += 1; // And accordingly bump up line number
             return {true, ""}; // Continue onto next line...
         }
 
-        // Otherwise, consume the rest of this line as if it were part of a literal string:
-        return parse_line_ml_literal_string(line);
+        // Otherwise, consume the rest of this line as if it were part of the string:
+        return parse_line_ml_string(line);
     }
 
-    std::string_view Parser::on_string_value_begin(std::string_view line) {
+    std::string_view Parser::on_string_value_begin(std::string_view line, const bool literal) {
         line.remove_prefix(1); // "
-        const auto end_of_line = find_first_unescaped_quote(line);
+        m_current_literal_string_start = line.data() - m_input_file.data();
+
+        const auto end_of_line = literal ? line.find_first_of('\'') : find_first_unescaped_quote(line);
         if (end_of_line == std::string_view::npos) {
             throw(std::runtime_error{
-               std::format("End quote for string not found on line {}", m_current_line)
-            });
-        }
-        m_current_string = Parser::unescape(line.substr(0, end_of_line), m_current_line);
-        line.remove_prefix(end_of_line+1);
-
-        on_read_value_complete(m_current_string);
-        return line;
-    }
-
-    std::string_view Parser::on_literal_string_value_begin(std::string_view line) {
-        line.remove_prefix(1); // '
-        m_current_literal_string_start = (line.data() - m_input_file.data());
-
-        const auto end_of_line = line.find_first_of('\'');
-        if (end_of_line == std::string_view::npos) {
-            throw(std::runtime_error{
-               std::format("End quote for literal string not found on line {}", m_current_line)
+               std::format("End quote for {}string not found on line {}",
+                   literal ? "literal " : "", m_current_line)
             });
         }
         m_current_literal_string_length = end_of_line;
-        line.remove_prefix(m_current_literal_string_length+1);
 
-        on_read_value_complete(std::string{current_literal_string()});
+        // Record completed string
+        on_read_value_complete(
+            literal ? std::string{current_literal_string()} // Simply copy and install string
+                       : unescape(current_literal_string(), m_current_line)
+        );
+
+        line.remove_prefix(end_of_line+1);
         return line;
     }
 

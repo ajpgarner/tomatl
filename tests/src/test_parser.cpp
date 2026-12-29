@@ -147,6 +147,30 @@ Likewise a 'literal' string has 'quotes''''
         EXPECT_EQ(result.get<std::string>("v6"), "Likewise a 'literal' string has 'quotes'");
     }
 
+    TEST(Parser, ParseStringEscapedNewline) {
+        using namespace std::string_literals;
+        auto source = R"(
+str = """
+The quick brown \
+
+
+
+  fox jumps over \
+    the lazy dog."""
+)"; // NB: Deliberate whitespace in 'empty lines'
+
+        Parser parser{std::string_view(source)};
+        auto result_ptr = parser();
+        auto& result = *result_ptr;
+
+        EXPECT_EQ(result.subtable_count(), 0);
+        EXPECT_EQ(result.subtable_array_count(), 0);
+        EXPECT_EQ(result.value_entry_count(), 1);
+
+        EXPECT_EQ(result.get<std::string>("str"), "The quick brown fox jumps over the lazy dog.");
+
+    }
+
     TEST(Parser, ParseBool) {
         auto source = R"(v1 = true
 v2 = false
