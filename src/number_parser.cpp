@@ -36,9 +36,35 @@ namespace TOMatL {
             constexpr static std::string_view NUMERALS = numerals<base>();
             constexpr static std::string_view NUMBER_CHAR_SET = number_char_set<base>();
             constexpr static std::size_t LONGEST_OUTPUT_STRING = longest_producible_int<base>();
-
             using IntCharBuffer = std::array<char, LONGEST_OUTPUT_STRING>;
+
+            [[nodiscard]] constexpr static bool is_digit(const char c) noexcept {
+                static_assert(base > 1 && base <= 10);
+                return c >= '0' && c <= ('0' + base - 1);
+            }
         };
+        template<> struct NumberCaps<16> {
+            constexpr static std::string_view NUMERALS = numerals<16>();
+            constexpr static std::string_view NUMBER_CHAR_SET = number_char_set<16>();
+            constexpr static std::size_t LONGEST_OUTPUT_STRING = longest_producible_int<16>();
+            using IntCharBuffer = std::array<char, LONGEST_OUTPUT_STRING>;
+
+            [[nodiscard]] constexpr static bool is_digit(char c) noexcept {
+                return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+            }
+        };
+
+        /// @brief Gets the first character that is not a digit in base, or npos if there is no such character.
+        template<int base>
+        constexpr std::string_view::size_type find_first_nondigit(const std::string_view str, const std::string_view::size_type pos = 0) noexcept {
+            for (std::string_view::size_type i = pos, iMax = str.length(); i < iMax; ++i) {
+                if (!NumberCaps<base>::is_digit(*(str.data() + i))) {
+                    return i;
+                }
+            }
+            return std::string_view::npos; // XXX: alternatively could return str.length(), and skip one min() call?
+        }
+
 
         template<int base>
         NumberCaps<base>::IntCharBuffer do_extract_int_char_buff(std::string_view line, std::size_t& write_cursor, std::size_t& read_cursor) {
@@ -78,14 +104,40 @@ namespace TOMatL {
                     return output;
                 }
             } else {
+
+                bool trimmed_zeros = false;
+                bool trailing_underscore = false;
+
                 // Otherwise, skip leading zeros as irrelevant
-                if (auto first_nonzero = std::min(line.find_first_not_of('0'), line.length());
-                        first_nonzero > 0) { // Did skip...
+                auto first_nonzero = std::min(line.find_first_not_of('0'), line.length());
+                while (first_nonzero > 0) {
+                    trimmed_zeros = true;
                     read_cursor += first_nonzero;
                     line.remove_prefix(first_nonzero);
 
-                    // But was number *only* zeros?
-                    if (line.empty() || !numerals<base>().contains(line.at(0))) {
+                    // If next char is underscore, also consume that and keep going...
+                    if (!line.empty() && line.at(0) == '_') {
+                        read_cursor += 1;
+                        line.remove_prefix(1);
+                        trailing_underscore = true;
+                    } else {
+                        trailing_underscore = false;
+                    }
+                    first_nonzero = std::min(line.find_first_not_of('0'), line.length());
+                }
+
+                // If we trimmed at all...
+                if (trimmed_zeros) {
+
+                    // Early exit if trailing or double underscore found
+                    if (trailing_underscore && (line.empty() || (line.at('0') == '_'))) {
+                        read_cursor = 0;
+                        write_cursor = 0;
+                        return output;
+                    }
+
+                    // Early exit if string is functionally zero
+                    if (line.empty() || !NumberCaps<base>::is_digit(line.at(0))) {
                         output[0] = '0';
                         write_cursor = 1;
                         return output;
@@ -93,11 +145,10 @@ namespace TOMatL {
                 }
             }
 
-
             bool underscored_allowed = false;
             // Consume until we reach something that isn't a number or an underscore
             while (!line.empty()) {
-                if (const auto next_chunk = std::min<std::size_t>(line.find_first_not_of(numerals<base>()), line.size());
+                if (const auto next_chunk = std::min<std::size_t>(find_first_nondigit<base>(line), line.size());
                         next_chunk >= 1) {
 
                     if (write_cursor + next_chunk > NumberCaps<base>::LONGEST_OUTPUT_STRING) {
@@ -185,11 +236,10 @@ namespace TOMatL {
             }
         }
 
+        constexpr std::size_t SHORT_FORM_CUTOFF = 32; //!< String length, over which std::string is provided for buffer
 
         template<bool long_form>
         struct DoubleCharBuffer{ };
-
-        constexpr std::size_t SHORT_FORM_CUTOFF = 32;
 
         template<> struct DoubleCharBuffer<false> {
             constexpr static bool LONG_FORM = false; //!< i.e. uses char array.
@@ -239,9 +289,6 @@ namespace TOMatL {
             }
         };
 
-
-        //std::optional<std::string>
-
         template<bool long_form>
         DoubleCharBuffer<long_form>::BufferType do_extract_double_char_buff(std::string_view line, std::size_t& write_cursor, std::size_t& read_cursor) noexcept {
             using OutputType = DoubleCharBuffer<long_form>;
@@ -260,7 +307,7 @@ namespace TOMatL {
             // Consume until we reach something that isn't a number
             while (!line.empty()) {
                 if (const auto next_chunk = std::min<std::size_t>(
-                    line.find_first_not_of(NumberCaps<10>::NUMERALS), line.size());
+                    find_first_nondigit<10>(line), line.size());
                         next_chunk >= 1) { // If we read some numerals...?
 
                     if (!OutputType::append(output, write_cursor, line.substr(0, next_chunk))) {
@@ -360,14 +407,13 @@ namespace TOMatL {
             // Finally, check that we don't have any leading zeros...
             auto output_view = OutputType::view(output, write_cursor);
             const auto digits = output_view.substr(output_view.starts_with('-') ? 1 : 0);
-            if (digits.size() > 1 && digits[0] == '0' && NumberCaps<10>::NUMERALS.contains(digits[1])) {
+            if ((digits.size() >= 2) && digits[0] == '0' && NumberCaps<10>::is_digit(digits[1])) {
                 // Early exit: unexpected OOM (would be an error!)
                 read_cursor = initial_read_cursor;
                 write_cursor = 0;
                 return output;
                 //throw std::runtime_error{"Leading zeros are not allowed."};
             }
-
             return output;
         }
 
@@ -387,8 +433,8 @@ namespace TOMatL {
             double value;
             const char * str_begin = str.data();
             const char * str_end = str_begin + write_cursor;
-            const auto result = std::from_chars(str_begin, str_end, value);
-            if (result.ec != std::errc() || result.ptr != str_end) {
+            const auto [ptr, ec] = std::from_chars(str_begin, str_end, value);
+            if (ec != std::errc() || ptr != str_end) {
                 if (consumed) { *consumed = 0; }
                 return std::nullopt; // bad parse ?
             }

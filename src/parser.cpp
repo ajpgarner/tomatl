@@ -870,6 +870,7 @@ namespace TOMatL {
 
         // Go up a level
         m_inline_child_stack.pop_back();
+        m_last_value_name = "array";
 
         // Set states
         if (m_inline_child_stack.empty()) {
@@ -950,9 +951,9 @@ namespace TOMatL {
             };
         }
 
-
         // Go up a level
         m_inline_child_stack.pop_back();
+        m_last_value_name = "inline table";
 
         // Set states
         if (m_inline_child_stack.empty()) {
