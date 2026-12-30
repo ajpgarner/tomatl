@@ -21,17 +21,6 @@ export namespace TOMatL {
         /// @brief Encodes the result of the numeric value parse.
         using ParseResult = std::variant<DidNotParse, std::int64_t, double, bool>;
 
-        /// @brief Consumes the first integer encountered in `line` (in appropriate base).
-        /// Returns a parsable integer string, and the number of characters from line consumed.
-        /// If the string is going to be immediately parsed (i.e. via std::from_chars), then prefer using `parse_int`.
-        static std::optional<std::string>
-        extract_int_string(std::string_view line, int base, std::size_t * consumed = nullptr) noexcept;
-
-        /// @brief Consumes the first double encountered in `line` (in appropriate base).
-        /// Returns a parsable double string, and the number of characters from line consumed.
-        /// If the string is going to be immediately parsed (i.e. via std::from_chars), then prefer using `parse_double`.
-        static std::optional<std::string> extract_double_string(std::string_view line, std::size_t * consumed = nullptr) noexcept;
-
         /// @brief Reads the next integer from the start of `line` (if present) as a int64_t according to TOML rules:
         /// Strings leading with:
         ///     - 0x will be parsed as base 16 (hexadecimal).

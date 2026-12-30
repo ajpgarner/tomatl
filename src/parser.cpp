@@ -687,7 +687,7 @@ namespace TOMatL {
                 // Now, try parse value
                 if (line.starts_with("\"\"\"")) { // Multi-line string
                     err_context = "multi-line string value";
-                    if (auto [continues_on_new_line, line_updated] = on_ml_string_begin(line, false);
+                    if (auto [continues_on_new_line, line_updated] = on_ml_string_value_begin(line, false);
                         continues_on_new_line) {
                         // @post line_updated == ""
                         return; // Value not finished, but line complete!
@@ -696,7 +696,7 @@ namespace TOMatL {
                         }
                 } else if (line.starts_with("'''")) { // Multi-line literal string
                     err_context = "multi-line literal string value";
-                    if (auto [continues_on_new_line, line_updated] = on_ml_string_begin(line, true);
+                    if (auto [continues_on_new_line, line_updated] = on_ml_string_value_begin(line, true);
                         continues_on_new_line) {
                         // @post line_updated == ""
                         return; // Value not finished, but line complete!
@@ -750,7 +750,7 @@ namespace TOMatL {
         } while (true); // Implied: !line.empty() && !line.starts_with('#'));
     }
 
-    std::pair<bool, std::string_view> Parser::on_ml_string_begin(std::string_view line, const bool literal) {
+    std::pair<bool, std::string_view> Parser::on_ml_string_value_begin(std::string_view line, const bool literal) {
         line.remove_prefix(3); /// """ or '''
         m_state = literal ? ParserState::MultilineLiteralString : ParserState::MultilineString;
 
@@ -790,41 +790,6 @@ namespace TOMatL {
         );
 
         line.remove_prefix(end_of_line+1);
-        return line;
-    }
-
-    std::string_view Parser::on_parse_int_begin(std::string_view line, const int base) {
-        auto [next_integer_str, skip] = extract_integer_string(line, base);
-        line.remove_prefix(skip);
-
-        std::int64_t value;
-        const char * str_begin = next_integer_str.data();;
-        const char * str_end = str_begin + next_integer_str.length();
-        const auto result = std::from_chars(str_begin, str_end, value, base);
-        if (result.ec != std::errc() || result.ptr != str_end) {
-            throw(std::runtime_error{
-                std::format("Could not parse integer on line {}.", m_current_line)
-            });
-        }
-
-        on_read_value_complete(value);
-        return line;
-    }
-
-    std::string_view Parser::on_parse_double_begin(std::string_view line) {
-        auto [next_integer_str, skip] = extract_double_string(line);
-        line.remove_prefix(skip);
-
-        double value;
-        const char * str_begin = next_integer_str.data();;
-        const char * str_end = str_begin + next_integer_str.length();
-        const auto result = std::from_chars(str_begin, str_end, value);
-        if (result.ec != std::errc() || result.ptr != str_end) {
-            throw(std::runtime_error{
-                std::format("Could not parse double on line {}.", m_current_line)
-            });
-        }
-        on_read_value_complete(value);
         return line;
     }
 

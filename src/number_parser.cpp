@@ -74,6 +74,7 @@ namespace TOMatL {
                 if (line.starts_with('0')) { // Thus, any 0 must be singleton 0, +0 or -0 (all "0")
                     output[0] = '0';
                     write_cursor = 1;
+                    read_cursor += 1;
                     return output;
                 }
             } else {
@@ -131,7 +132,7 @@ namespace TOMatL {
         }
 
         template<int base>
-        std::optional<std::int64_t> do_parse_int(std::string_view line, std::size_t * consumed = nullptr) {
+        std::optional<std::int64_t> do_parse_int(const std::string_view line, std::size_t * consumed = nullptr) {
             std::size_t read_cursor = 0;
             std::size_t write_cursor = 0;
             auto extracted_buf = do_extract_int_char_buff<base>(line, write_cursor, read_cursor);
@@ -157,26 +158,6 @@ namespace TOMatL {
             // Otherwise, success
             if (consumed) { * consumed = read_cursor; }
             return value;
-        }
-
-
-        template<int base>
-        std::optional<std::string> do_extract_int_string(std::string_view line, std::size_t * consumed = nullptr) {
-            std::size_t write_cursor = 0;
-            std::size_t read_cursor = 0;
-            auto buff = do_extract_int_char_buff<base>(line, write_cursor, read_cursor);
-
-            // Report volume read
-            if (consumed) {
-                *consumed = read_cursor;
-            }
-
-            // Return string if there is one
-            if (write_cursor > 0) {
-                return std::string(buff.begin(), write_cursor);
-            } else {
-                return std::nullopt;
-            }
         }
 
         std::optional<double> parse_special_double(std::string_view line, std::size_t * consumed) {
@@ -416,61 +397,6 @@ namespace TOMatL {
             return value;
         }
 
-    }
-
-    std::optional<std::string>
-    NumberParser::extract_int_string(const std::string_view line, const int base, std::size_t * consumed) noexcept {
-        switch (base) {
-            case 2:
-                return do_extract_int_string<2>(line, consumed);
-            case 8:
-                return do_extract_int_string<8>(line, consumed);
-            case 10:
-                return do_extract_int_string<10>(line, consumed);
-            case 16:
-                return do_extract_int_string<16>(line, consumed);
-            default:
-                if (consumed) { *consumed = 0; }
-                return std::nullopt; // Unknown base
-        }
-    }
-
-    std::optional<std::string>
-    NumberParser::extract_double_string(std::string_view line, std::size_t *consumed) noexcept {
-        // First, check if we have a special double:
-        std::size_t special_consumed = 0;
-        auto maybe_special = parse_special_double(line, &special_consumed);
-        if (maybe_special.has_value()) {
-            if (consumed) { *consumed = special_consumed; }
-            std::size_t sign_offset = line.starts_with('+') ? 1 : 0;
-            return std::string{line.substr(sign_offset, special_consumed - sign_offset)};
-        }
-
-        // Truncate if we can?
-        std::size_t read_cursor = 0;
-        std::size_t write_cursor = 0;
-        if (const auto number_str_upper_bound = std::min(
-                line.find_first_not_of(NumberCaps<10>::NUMBER_CHAR_SET), line.length()
-                ); number_str_upper_bound > SHORT_FORM_CUTOFF) {
-            auto buff = do_extract_double_char_buff<true>(
-                line.substr(0, number_str_upper_bound), write_cursor, read_cursor);
-
-            if (write_cursor > 0) {
-                if (consumed) { *consumed = read_cursor; }
-                return buff;
-            }
-        } else {
-            auto buff = do_extract_double_char_buff<false>(
-                line.substr(0, number_str_upper_bound), write_cursor, read_cursor);
-            if (write_cursor > 0) {
-                if (consumed) { *consumed = read_cursor; }
-                return std::string(buff.data(), write_cursor);
-            }
-        }
-
-        // Did not read
-        if (consumed) { *consumed = 0; }
-        return std::nullopt;
     }
 
     std::optional<std::int64_t> NumberParser::parse_int(const std::string_view line, std::size_t *consumed) noexcept {

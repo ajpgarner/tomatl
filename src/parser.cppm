@@ -97,7 +97,6 @@ export namespace TOMatL {
         /// @pre If in Neutral, line must be effectively empty.
         void parse_ml_string_tail(std::string_view line, std::string_view error_context);
 
-
         /// @brief Readers from line into `m_current_key_stack`.
         /// @param line The line beginning with a (possibly qualified) key.
         /// @param terminator The sequence indicating that a key is ending (usually `=`; sometimes `]`).
@@ -121,13 +120,8 @@ export namespace TOMatL {
         }
 
 
-
-        std::pair<bool, std::string_view> on_ml_string_begin(std::string_view line, bool literal);
-
+        std::pair<bool, std::string_view> on_ml_string_value_begin(std::string_view line, bool literal);
         std::string_view on_string_value_begin(std::string_view line, bool literal);
-
-        std::string_view on_parse_int_begin(std::string_view line, int base);
-        std::string_view on_parse_double_begin(std::string_view line);
 
         void on_table_definition_complete();
         void on_table_array_definition_complete();
