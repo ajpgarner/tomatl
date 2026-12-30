@@ -96,8 +96,6 @@ namespace TOMatL {
 
         void assert_comma_not_expected(const bool comma_expected, const std::size_t line_number, const std::string_view err_context) {
             if (comma_expected) {
-                // throw ParseError{line_number, ""
-
                 throw std::runtime_error{
                     std::format("Unexpected {} on line {} (a comma was expected).", err_context, line_number)
                 };
@@ -682,34 +680,34 @@ namespace TOMatL {
                     }
                 }
 
-                // Now, try parse value
 
+                // We should not have read a value when we were expecting a comma... XXX: Context not know...
+                assert_comma_not_expected(m_expecting_comma, m_current_line, "UNKNOWN CONTEXT");
+
+                // Now, try parse value
                 if (line.starts_with("\"\"\"")) { // Multi-line string
                     err_context = "multi-line string value";
-                    assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
                     if (auto [continues_on_new_line, line_updated] = on_ml_string_begin(line, false);
                         continues_on_new_line) {
                         // @post line_updated == ""
                         return; // Value not finished, but line complete!
                         } else {
-                            line = line_updated;
+                            line = line_updated; // @post Complete value given.
                         }
                 } else if (line.starts_with("'''")) { // Multi-line literal string
                     err_context = "multi-line literal string value";
-                    assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
                     if (auto [continues_on_new_line, line_updated] = on_ml_string_begin(line, true);
                         continues_on_new_line) {
+                        // @post line_updated == ""
                         return; // Value not finished, but line complete!
                         } else {
-                            line = line_updated;
+                            line = line_updated; // @post complete value given.
                         }
                 } else if (line.starts_with('"')) { // Inline string
                     err_context = "string value";
-                    assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
                     line = on_string_value_begin(line, false);
                 } else if (line.starts_with('\'')) { // Inline literal string
                     err_context = "literal string value";
-                    assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
                     line = on_string_value_begin(line, true);
                 } else if (line.starts_with('[')) {
                     line.remove_prefix(1);
@@ -717,105 +715,16 @@ namespace TOMatL {
                 } else if (line.starts_with('{')) {
                     line.remove_prefix(1);
                     on_inline_table_begin();
-                } else if (line.starts_with("true")) {
-                    err_context =  "bool value \"true\"";
-                    assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
-                    line.remove_prefix(4);
-                    on_read_value_complete(true);
-                } else if (line.starts_with("false")) {
-                    err_context = "bool value \"false\"";
-                    assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
-                    line.remove_prefix(5);
-                    on_read_value_complete(false);
-                } else if (line.starts_with("0x")) {
-                    err_context = "hexadecimal integer";
-                    assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
-                    line.remove_prefix(2);
-                    line = on_parse_int_begin(line, 16);
-                } else if (line.starts_with("0o")) {
-                    err_context = "octal integer";
-                    assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
-                    line.remove_prefix(2);
-                    line = on_parse_int_begin(line, 8);
-                } else if (line.starts_with("0b")) {
-                    err_context = "binary integer";
-                    assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
-                    line.remove_prefix(2);
-                    line = on_parse_int_begin(line, 2);
-                } else if (line.starts_with("inf")) {
-                    err_context = "double value \"inf\"";
-                    assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
-                    line.remove_prefix(3);
-                    on_read_value_complete(std::numeric_limits<double>::infinity());
-                } else if (line.starts_with("+inf")) {
-                    err_context = "double value \"+inf\"";
-                    assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
-                    line.remove_prefix(4);
-                    on_read_value_complete(std::numeric_limits<double>::infinity());
-                } else if (line.starts_with("-inf")) {
-                    err_context = "double value \"-inf\"";
-                    assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
-                    line.remove_prefix(4);
-                    on_read_value_complete(-std::numeric_limits<double>::infinity());
-                } else if (line.starts_with("nan")) {
-                    err_context = "double value \"nan\"";
-                    assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
-                    line.remove_prefix(3);
-                    on_read_value_complete(std::numeric_limits<double>::quiet_NaN());
-                } else if (line.starts_with("+nan")) {
-                    err_context = "double value \"+nan\"";
-                    assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
-                    line.remove_prefix(4);
-                    on_read_value_complete(std::numeric_limits<double>::quiet_NaN());
-                } else if (line.starts_with("-nan")) {
-                    err_context = "double value \"-nan\"";
-                    assert_comma_not_expected(m_expecting_comma, m_current_line, err_context);
-                    line.remove_prefix(4);
-                    on_read_value_complete(-std::numeric_limits<double>::quiet_NaN());
+                } else if (std::size_t date_value_read = 0;
+                    std::visit(OnDateParseVisitor{this}, DateParser{}(line, &date_value_read))) {
+                    err_context = "date or time value";
+                    line.remove_prefix(date_value_read);
+                } else if (std::size_t number_value_read = 0;
+                    std::visit(OnNumberParseVisitor{this}, NumberParser{}(line, &number_value_read))) {
+                    err_context = "integer value";
+                    line.remove_prefix(number_value_read);
                 } else {
-                    assert_comma_not_expected(m_expecting_comma, m_current_line, "value");
-                    if (m_expecting_comma) {
-                        throw std::runtime_error{
-                            std::format("A comma was expected before the content on line {}.", m_current_line)
-                        };
-                    }
-
-                    std::size_t consumed_reading_datetime;
-                    const auto val_as_datetime = DateParser{}(line, &consumed_reading_datetime);
-                    if (const auto *parsed_datetime = std::get_if<DateTime>(&val_as_datetime);
-                        parsed_datetime) {
-                        line.remove_prefix(consumed_reading_datetime);
-                        err_context = "date-time value";
-                        on_read_value_complete(*parsed_datetime);
-                    } else if (const auto *parsed_date = std::get_if<Date>(&val_as_datetime);
-                        parsed_date) {
-                        line.remove_prefix(consumed_reading_datetime);
-                        err_context = "date value";
-                        on_read_value_complete(*parsed_date);
-                    } else if (const auto *parsed_time = std::get_if<Time>(&val_as_datetime);
-                        parsed_time) {
-                        line.remove_prefix(consumed_reading_datetime);
-                        err_context = "time value";
-                        on_read_value_complete(*parsed_time);
-                    } else if (const auto *parsed_offset_datetime = std::get_if<OffsetDateTime>(&val_as_datetime);
-                        parsed_offset_datetime) {
-                        line.remove_prefix(consumed_reading_datetime);
-                        err_context = "offset date-time value";
-                        on_read_value_complete(*parsed_offset_datetime);
-                    } else {
-                        // Decide whether to parse as integer or floating point:
-                        const auto definitive_number_end =
-                            std::min(line.find_first_not_of("+-_0123456789.eE"),line.length());
-                        const auto number_str = line.substr(0, definitive_number_end);
-                        if (number_str.find_first_of(".eE") == std::string_view::npos) {
-                            line = on_parse_int_begin(line, 10);
-                            err_context = "integer value";
-                        } else {
-                            line = on_parse_double_begin(line);
-                            err_context = "double value";
-                        }
-                    }
-                    // TODO: Check for required value (but non-provided)
+                    // Could explicitly complain now that we were expecting some kind of value but did not receive one...
                 }
             }
 

@@ -11,6 +11,7 @@ export module tomatl:parser;
 import std;
 import :values;
 import :errors;
+import :number_parser;
 
 export namespace TOMatL {
 
@@ -25,6 +26,27 @@ export namespace TOMatL {
         };
 
         using InlineChildPtr = std::variant<AnyVector*, Table*>;
+
+        struct OnDateParseVisitor {
+            Parser* parser;
+            template <typename T>
+            bool operator()(T&& value) const {
+                parser->on_read_value_complete(std::forward<T>(value));
+                return true;
+            }
+
+            bool operator()(DateParser::DidNotParse&&) const { return false; }
+        };
+
+        struct OnNumberParseVisitor {
+            Parser* parser;
+            template <typename T>
+            bool operator()(T&& value) const {
+                parser->on_read_value_complete(std::forward<T>(value));
+                return true;
+            }
+            bool operator()(NumberParser::DidNotParse&&) const { return false; }
+        };
 
     public:
         explicit Parser(std::string_view file_data);

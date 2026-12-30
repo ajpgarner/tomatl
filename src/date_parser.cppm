@@ -1,6 +1,6 @@
 /**
  * @file date_parser.cppm
- * @brief Tools for parsing strings into dates
+ * @brief Tools for parsing strings into dates.
  * @author Andrew J. P. Garner (https://github.com/ajpgarner)
  * @date 28/12/2026
  * @copyright Copyright (c) 2026 Andrew J. P. Garner
@@ -26,7 +26,7 @@ export namespace TOMatL {
         std::chrono::minutes offset{};
     };
 
-    /// @brief Helper class, parsers a DateTime, Date or Time from string.
+    /// @brief Helper class, parses a OffsetDateTime, DateTime, Date or Time from string.
     struct DateParser {
         /// @brief Indicates that the DateParser could not parse from the supplied string
         struct DidNotParse {

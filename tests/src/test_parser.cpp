@@ -73,48 +73,6 @@ namespace TOMatL::Tests {
         EXPECT_EQ(str2.substr(key2_next), " trailing");
     }
 
-
-    TEST(Parser, ExtractIntegerString) {
-
-        auto [result1, len1] = Parser::extract_integer_string("1234", 10);
-        EXPECT_EQ(result1, "1234");
-        EXPECT_EQ(len1, 4);
-
-        auto [result2, len2] = Parser::extract_integer_string("8785 trail", 10);
-        EXPECT_EQ(result2, "8785");
-        EXPECT_EQ(len2, 4);
-
-        auto [result3, len3] = Parser::extract_integer_string("+4567 trail", 10);
-        EXPECT_EQ(result3, "4567");
-        EXPECT_EQ(len3, 5);
-
-        auto [result4, len4] = Parser::extract_integer_string("1337c0de trail", 16);
-        EXPECT_EQ(result4, "1337c0de");
-        EXPECT_EQ(len4, 8);
-
-        auto [result5, len5] = Parser::extract_integer_string("DEADBEEF", 16);
-        EXPECT_EQ(result5, "DEADBEEF");
-        EXPECT_EQ(len5, 8);
-
-        auto [result6, len6] = Parser::extract_integer_string("-98765 ", 10);
-        EXPECT_EQ(result6, "-98765");
-        EXPECT_EQ(len6, 6);
-
-        auto [result7, len7] = Parser::extract_integer_string("1_234_567", 10);
-        EXPECT_EQ(result7, "1234567");
-        EXPECT_EQ(len7, 9);
-
-        auto [result8, len8] = Parser::extract_integer_string("0127_3413", 8);
-        EXPECT_EQ(result8, "01273413");
-        EXPECT_EQ(len8, 9);
-
-        auto [result9, len9] = Parser::extract_integer_string("001012", 2);
-        EXPECT_EQ(result9, "00101");// 2 is not part of it
-        EXPECT_EQ(len9, 5);
-    }
-
-
-
     TEST(Parser, ParseStrings) {
         using namespace std::string_literals;
         auto source = R"(v1 = "singular string...\twith unescaping"

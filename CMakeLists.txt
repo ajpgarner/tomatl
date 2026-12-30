@@ -20,6 +20,7 @@ target_sources(tomatl
         FILES
         src/date_parser.cppm
         src/errors.cppm
+        src/number_parser.cppm
         src/tomatl.cppm
         src/parser.cppm
         src/unicode.cppm
@@ -31,6 +32,7 @@ target_sources(tomatl
         PRIVATE
         src/any_vector.cpp
         src/date_parser.cpp
+        src/number_parser.cpp
         src/table.cpp
         src/table_array.cpp
         src/parser.cpp

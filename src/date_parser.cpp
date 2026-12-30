@@ -9,7 +9,6 @@
 module tomatl;
 
 import std;
-import :date_parser;
 
 namespace TOMatL {
 

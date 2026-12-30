@@ -11,6 +11,7 @@ endif()
 # Unit tests
 add_executable(tomatl_tests
     src/test_date_parser.cpp
+    src/test_number_parser.cpp
     src/test_parser.cpp
     src/test_unicode.cpp
     src/test_values.cpp
