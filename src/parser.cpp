@@ -620,7 +620,7 @@ namespace TOMatL {
             m_current_literal_string_length += end_of_str;
             line.remove_prefix(end_of_str + 3);
 
-            on_read_value_complete(
+            register_value(
                 literal ? std::string{current_literal_string()}
                     : unescape(current_literal_string(), m_literal_string_start_line)
                 );
@@ -641,8 +641,6 @@ namespace TOMatL {
 
     void Parser::parse_loop(std::string_view line) {
         do {
-            std::string_view err_context{};
-
             trim_leading_whitespace(line);
 
             // Non-value characters?
@@ -680,13 +678,8 @@ namespace TOMatL {
                     }
                 }
 
-
-                // We should not have read a value when we were expecting a comma... XXX: Context not know...
-                assert_comma_not_expected(m_expecting_comma, m_current_line, "UNKNOWN CONTEXT");
-
                 // Now, try parse value
                 if (line.starts_with("\"\"\"")) { // Multi-line string
-                    err_context = "multi-line string value";
                     if (auto [continues_on_new_line, line_updated] = on_ml_string_value_begin(line, false);
                         continues_on_new_line) {
                         // @post line_updated == ""
@@ -695,7 +688,6 @@ namespace TOMatL {
                             line = line_updated; // @post Complete value given.
                         }
                 } else if (line.starts_with("'''")) { // Multi-line literal string
-                    err_context = "multi-line literal string value";
                     if (auto [continues_on_new_line, line_updated] = on_ml_string_value_begin(line, true);
                         continues_on_new_line) {
                         // @post line_updated == ""
@@ -704,10 +696,8 @@ namespace TOMatL {
                             line = line_updated; // @post complete value given.
                         }
                 } else if (line.starts_with('"')) { // Inline string
-                    err_context = "string value";
                     line = on_string_value_begin(line, false);
                 } else if (line.starts_with('\'')) { // Inline literal string
-                    err_context = "literal string value";
                     line = on_string_value_begin(line, true);
                 } else if (line.starts_with('[')) {
                     line.remove_prefix(1);
@@ -717,14 +707,15 @@ namespace TOMatL {
                     on_inline_table_begin();
                 } else if (std::size_t date_value_read = 0;
                     std::visit(OnDateParseVisitor{this}, DateParser{}(line, &date_value_read))) {
-                    err_context = "date or time value";
                     line.remove_prefix(date_value_read);
                 } else if (std::size_t number_value_read = 0;
                     std::visit(OnNumberParseVisitor{this}, NumberParser{}(line, &number_value_read))) {
-                    err_context = "integer value";
                     line.remove_prefix(number_value_read);
                 } else {
-                    // Could explicitly complain now that we were expecting some kind of value but did not receive one...
+                    // Must error
+                    throw std::runtime_error{
+                        std::format("A value was expected, but not supplied, on line {}", m_current_line)
+                    };
                 }
             }
 
@@ -743,7 +734,7 @@ namespace TOMatL {
                     std::format("Unexpected characters \"{}{}\" found after {} on line {}.",
                         line.substr(0, 80),
                         line.length() <= 80 ? "" : "...",
-                        err_context,
+                        m_last_value_name,
                         m_current_line)
                 };
             }
@@ -784,7 +775,7 @@ namespace TOMatL {
         m_current_literal_string_length = end_of_line;
 
         // Record completed string
-        on_read_value_complete(
+        register_value(
             literal ? std::string{current_literal_string()} // Simply copy and install string
                        : unescape(current_literal_string(), m_current_line)
         );
@@ -793,10 +784,12 @@ namespace TOMatL {
         return line;
     }
 
-    void Parser::on_read_value_complete(AnyValue value) {
+    void Parser::register_value(AnyValue value) {
+        m_last_value_name = value_name(value);
         if (m_expecting_comma) {
             throw std::runtime_error{
-                std::format("Unexpected value on line {} (a comma was expected)", m_current_line)
+                std::format("Unexpected {} value on line {} (a comma was expected)",
+                    m_last_value_name, m_current_line)
             };
         }
 
@@ -824,6 +817,7 @@ namespace TOMatL {
     }
 
     void Parser::on_array_begin() {
+        m_last_value_name = "array";
         if (m_expecting_comma) {
             throw std::runtime_error{
                 std::format("Unexpected array on line {} (comma was expected).", m_current_line)
@@ -890,6 +884,7 @@ namespace TOMatL {
     }
 
     void Parser::on_inline_table_begin() {
+        m_last_value_name = "inline table";
         if (m_expecting_comma) {
             throw std::runtime_error{
                 std::format("Unexpected array on line {} (comma was expected).", m_current_line)

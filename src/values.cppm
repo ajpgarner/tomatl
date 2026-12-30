@@ -289,6 +289,24 @@ export namespace TOMatL {
         std::map<std::string, TableArray, std::less<>> m_array_subtables;
         bool m_closed = false;
     };
+
+
+    constexpr std::string_view value_name(const AnyValue& val) noexcept {
+        struct ValueNameVisitor {
+            constexpr std::string_view operator()(const std::string&) const noexcept { return "string"; }
+            constexpr std::string_view operator()(const bool&) const noexcept { return "bool"; }
+            constexpr std::string_view operator()(const std::int64_t&) const noexcept { return "integer"; }
+            constexpr std::string_view operator()(const double&) const noexcept { return "float"; }
+            constexpr std::string_view operator()(const OffsetDateTime&) const noexcept { return "offset date-time"; }
+            constexpr std::string_view operator()(const DateTime&) const noexcept { return "local date-time"; }
+            constexpr std::string_view operator()(const Date&) const noexcept { return "local date"; }
+            constexpr std::string_view operator()(const Time&) const noexcept { return "local time"; }
+            constexpr std::string_view operator()(const TableIdx&) const noexcept { return "inline table"; }
+            constexpr std::string_view operator()(const AnyVector&) const noexcept { return "array"; }
+        };
+        return std::visit(ValueNameVisitor{}, val);
+    }
+
 }
 
 

@@ -31,7 +31,7 @@ export namespace TOMatL {
             Parser* parser;
             template <typename T>
             bool operator()(T&& value) const {
-                parser->on_read_value_complete(std::forward<T>(value));
+                parser->register_value(std::forward<T>(value));
                 return true;
             }
 
@@ -42,7 +42,7 @@ export namespace TOMatL {
             Parser* parser;
             template <typename T>
             bool operator()(T&& value) const {
-                parser->on_read_value_complete(std::forward<T>(value));
+                parser->register_value(std::forward<T>(value));
                 return true;
             }
             bool operator()(NumberParser::DidNotParse&&) const { return false; }
@@ -126,7 +126,7 @@ export namespace TOMatL {
         void on_table_definition_complete();
         void on_table_array_definition_complete();
 
-        void on_read_value_complete(AnyValue value);
+        void register_value(AnyValue value);
 
         void on_array_begin();
         void on_array_complete();
@@ -161,6 +161,8 @@ export namespace TOMatL {
         std::size_t m_literal_string_start_line = std::string_view::npos; //!< First line of literal string (excluding initial skip)
 
         std::string_view m_current_line_ending;
+
+        std::string_view m_last_value_name; //!< The type of the last value inserted anywhere.
 
         Table * m_current_global_table = nullptr; //!< The last table defined in top-level scope (e.g. via [ ] or [[ ]])
 

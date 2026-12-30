@@ -237,7 +237,14 @@ namespace TOMatL {
     }
 
     DateParser::ParseResult DateParser::operator()(std::string_view line, std::size_t * consumed) noexcept {
+        // Early exit on 'never-date'
+        constexpr auto is_digit = [](const char c) { return c >= '0' && c <= '9'; };
+        if (line.length() < 2 || !is_digit(line[0]) || !is_digit(line[1])) {
+            if (consumed) { *consumed = 0; }
+            return DidNotParse{};
+        }
 
+        // Otherwise, try to parse as date
         std::size_t cursor = 0;
         auto parsed_date = DateParser::parse_date(line);
 
