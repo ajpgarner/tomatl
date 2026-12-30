@@ -13,18 +13,6 @@ namespace TOMatL {
 
     namespace {
 
-        template <int base> consteval std::string_view numerals() noexcept { return ""; }
-        template<> consteval std::string_view numerals<2>() noexcept { return "01"; }
-        template<> consteval std::string_view numerals<8>() noexcept { return "01234567"; }
-        template<> consteval std::string_view numerals<10>() noexcept { return "0123456789"; }
-        template<> consteval std::string_view numerals<16>() noexcept { return "0123456789abcdefABCDEF"; }
-
-        template <int base> consteval std::string_view number_char_set() noexcept { return ""; }
-        template<> consteval std::string_view number_char_set<2>() noexcept { return "_01"; }
-        template<> consteval std::string_view number_char_set<8>() noexcept { return "_01234567"; }
-        template<> consteval std::string_view number_char_set<10>() noexcept { return "0123456789+-_.eE"; }
-        template<> consteval std::string_view number_char_set<16>() noexcept { return "_0123456789abcdefABCDEF"; }
-
         template<int base> consteval std::size_t longest_producible_int() noexcept { return 64; }
         template<> consteval std::size_t longest_producible_int<2>() noexcept { return 64; } // e.g. 1 followed by 63 0s.
         template<> consteval std::size_t longest_producible_int<8>() noexcept { return 21; } // e.g. 777777777777777777777
@@ -33,8 +21,6 @@ namespace TOMatL {
 
         template<int base>
         struct NumberCaps {
-            constexpr static std::string_view NUMERALS = numerals<base>();
-            constexpr static std::string_view NUMBER_CHAR_SET = number_char_set<base>();
             constexpr static std::size_t LONGEST_OUTPUT_STRING = longest_producible_int<base>();
             using IntCharBuffer = std::array<char, LONGEST_OUTPUT_STRING>;
 
@@ -44,27 +30,50 @@ namespace TOMatL {
             }
         };
         template<> struct NumberCaps<16> {
-            constexpr static std::string_view NUMERALS = numerals<16>();
-            constexpr static std::string_view NUMBER_CHAR_SET = number_char_set<16>();
             constexpr static std::size_t LONGEST_OUTPUT_STRING = longest_producible_int<16>();
             using IntCharBuffer = std::array<char, LONGEST_OUTPUT_STRING>;
 
-            [[nodiscard]] constexpr static bool is_digit(char c) noexcept {
+            [[nodiscard]] constexpr static bool is_digit(const char c) noexcept {
                 return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
             }
         };
 
         /// @brief Gets the first character that is not a digit in base, or npos if there is no such character.
         template<int base>
-        constexpr std::string_view::size_type find_first_nondigit(const std::string_view str, const std::string_view::size_type pos = 0) noexcept {
-            for (std::string_view::size_type i = pos, iMax = str.length(); i < iMax; ++i) {
+        constexpr std::string_view::size_type count_leading_digits(const std::string_view str) noexcept {
+            for (std::string_view::size_type i = 0, iMax = str.length(); i < iMax; ++i) {
                 if (!NumberCaps<base>::is_digit(*(str.data() + i))) {
                     return i;
                 }
             }
-            return std::string_view::npos; // XXX: alternatively could return str.length(), and skip one min() call?
+            return str.length();
         }
 
+        template<int base>
+        constexpr std::pair<std::string_view::size_type, bool>
+        count_numerical_chars(const std::string_view str, const std::string_view::size_type pos = 0) {
+            for (std::string_view::size_type i = pos, iMax = str.length(); i < iMax; ++i) {
+                if (const char c = *(str.data() + i); !NumberCaps<base>::is_digit(c) && (c != '_')) {
+                    return {i, false};
+                }
+            }
+            return {str.length(), false};
+        }
+
+        template<>
+        constexpr std::pair<std::string_view::size_type, bool>
+        count_numerical_chars<10>(const std::string_view str, const std::string_view::size_type pos) {
+            bool is_float = false;
+            for (std::string_view::size_type i = pos, iMax = str.length(); i < iMax; ++i) {
+                const char c = *(str.data() + i);
+                const bool char_indicates_float = (c == '.') || (c == 'e') || (c == 'E');
+                is_float |= char_indicates_float;
+                if (!char_indicates_float && !NumberCaps<10>::is_digit(c) && (c != '_') && (c != '+') && (c != '-')) {
+                    return {i, is_float};
+                }
+            }
+            return {str.length(), is_float};
+        }
 
         template<int base>
         NumberCaps<base>::IntCharBuffer do_extract_int_char_buff(std::string_view line, std::size_t& write_cursor, std::size_t& read_cursor) {
@@ -148,8 +157,7 @@ namespace TOMatL {
             bool underscored_allowed = false;
             // Consume until we reach something that isn't a number or an underscore
             while (!line.empty()) {
-                if (const auto next_chunk = std::min<std::size_t>(find_first_nondigit<base>(line), line.size());
-                        next_chunk >= 1) {
+                if (const auto next_chunk = count_leading_digits<base>(line); next_chunk >= 1) {
 
                     if (write_cursor + next_chunk > NumberCaps<base>::LONGEST_OUTPUT_STRING) {
                         read_cursor = initial_read_cursor;
@@ -306,9 +314,8 @@ namespace TOMatL {
 
             // Consume until we reach something that isn't a number
             while (!line.empty()) {
-                if (const auto next_chunk = std::min<std::size_t>(
-                    find_first_nondigit<10>(line), line.size());
-                        next_chunk >= 1) { // If we read some numerals...?
+                if (const auto next_chunk = count_leading_digits<10>(line); next_chunk >= 1) {
+                    // If we read some numerals...?
 
                     if (!OutputType::append(output, write_cursor, line.substr(0, next_chunk))) {
                         // Early exit: unexpected OOM (would be an error!)
@@ -484,9 +491,8 @@ namespace TOMatL {
         }
 
         // Otherwise...
-        if (const auto number_str_upper_bound = std::min(
-                line.find_first_not_of(NumberCaps<10>::NUMBER_CHAR_SET), line.length()
-                ); number_str_upper_bound > SHORT_FORM_CUTOFF) {
+        if (const auto [number_str_upper_bound, _] = count_numerical_chars<10>(line);
+            number_str_upper_bound > SHORT_FORM_CUTOFF) {
             return do_parse_double<true>(line, consumed);
         } else {
             return do_parse_double<false>(line, consumed);
@@ -517,65 +523,37 @@ namespace TOMatL {
         }
 
         // Does string lead with a base indicator?
-        std::size_t cursor = 0;
-        int base = 10;
-        std::string_view number_set = NumberCaps<10>::NUMBER_CHAR_SET;
         if (line.starts_with("0x")) { // Commit to hexadecimal integer
-            base = 16;
-            cursor += 2;
-            number_set = NumberCaps<16>::NUMBER_CHAR_SET;
+            auto [definitive_number_end, _] = count_numerical_chars<16>(line, 2);
+            if (auto result = do_parse_int<16>(line.substr(2, definitive_number_end - 2), consumed); result.has_value()) {
+                if (consumed) { *consumed += 2; /* 0x */ }
+                return result.value();
+            }
         } else if (line.starts_with("0o")) { // Commit to octal integer
-            base = 8;
-            cursor += 2;
-            number_set = NumberCaps<8>::NUMBER_CHAR_SET;
+            auto [definitive_number_end, _] = count_numerical_chars<8>(line, 2);
+            if (auto result = do_parse_int<8>(line.substr(2, definitive_number_end - 2), consumed); result.has_value()) {
+                if (consumed) { *consumed += 2; /* 0o */ }
+                return result.value();
+            }
         } else if (line.starts_with("0b")) { // Commit to binary integer
-            base = 2;
-            cursor += 2;
-            number_set = NumberCaps<2>::NUMBER_CHAR_SET;
-        }
-
-        const auto definitive_number_end = std::min(line.find_first_not_of(number_set, cursor),line.length());
-        const std::string_view number_str = line.substr(cursor, definitive_number_end - cursor);
-
-        if ((base == 10) && (number_str.find_first_of(".eE") < number_str.length())) { // Try parse as double?
-
-            // Try to parse double:
-            std::optional<double> maybe_double;
-            if (definitive_number_end > SHORT_FORM_CUTOFF) {
-                maybe_double = do_parse_double<true>(line, consumed);
-            } else {
-                maybe_double = do_parse_double<false>(line, consumed);
+            auto [definitive_number_end, _] = count_numerical_chars<2>(line,2);
+            if (auto result = do_parse_int<2>(line.substr(2, definitive_number_end - 2), consumed); result.has_value()) {
+                if (consumed) { *consumed += 2; /* 0b */ }
+                return result.value();
             }
-            if (maybe_double.has_value()) {
-                return maybe_double.value();
-            } else {
-                return DidNotParse{};
-            }
-        } else { // Otherwise, try parse as int...
-            std::size_t consumed_as_int = 0;
-            std::optional<std::int64_t> maybe_int;
-            switch (base) {
-                case 2:
-                    maybe_int = do_parse_int<2>(number_str, &consumed_as_int);
-                    break;
-                case 8:
-                    maybe_int = do_parse_int<8>(number_str, &consumed_as_int);
-                    break;
-                case 10:
-                    maybe_int = do_parse_int<10>(number_str, &consumed_as_int);
-                    break;
-                case 16:
-                    maybe_int = do_parse_int<16>(number_str, &consumed_as_int);
-                    break;
-                default:
-                    maybe_int = std::nullopt;
-                    break;
-            }
-
-            // Did parse succeed?
-            if (maybe_int.has_value()) {
-                if (consumed) { *consumed = cursor + consumed_as_int; }
-                return maybe_int.value();
+        } else { // Decimal number: may be floating point or integer.
+            auto [definitive_number_end, is_double] = count_numerical_chars<10>(line,0);
+            const std::string_view number_str = line.substr(0, definitive_number_end);
+            if (is_double) { // Base 10 floating point
+                if (auto result = (definitive_number_end > SHORT_FORM_CUTOFF) ?
+                        do_parse_double<true>(line, consumed) : do_parse_double<false>(line, consumed);
+                        result.has_value()) {
+                    return result.value();
+                }
+            } else { // Base 10 integer
+                if (auto result = do_parse_int<10>(number_str, consumed); result.has_value()) {
+                    return result.value();
+                }
             }
         }
 
