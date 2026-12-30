@@ -13,30 +13,55 @@ namespace TOMatL {
 
     namespace {
 
-        template<int base> consteval std::size_t longest_producible_int() noexcept { return 64; }
-        template<> consteval std::size_t longest_producible_int<2>() noexcept { return 64; } // e.g. 1 followed by 63 0s.
-        template<> consteval std::size_t longest_producible_int<8>() noexcept { return 21; } // e.g. 777777777777777777777
-        template<> consteval std::size_t longest_producible_int<10>() noexcept { return 20; } // e.g -9223372036854775808
-        template<> consteval std::size_t longest_producible_int<16>() noexcept { return 16; } // e.g. 1234567812345678
+
+        /// @brief The value of each character as a (hexadecimal) digit, or 255 if it is not a digit.
+        constexpr std::uint8_t DIGIT_VALUES[256] = {
+            255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, // 0x00 - 0x0F
+            255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, // 0x10 - 0x1F
+            255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, // 0x20 - 0x2F
+              0,   1,   2,   3,   4,   5,   6,   7,   8,   9, 255, 255, 255, 255, 255, 255, // 0x30 - 0x3F ('0' to '9')
+            255,  10,  11,  12,  13,  14,  15, 255, 255, 255, 255, 255, 255, 255, 255, 255, // 0x40 - 0x4F ('A' to 'F')
+            255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, // 0x50 - 0x5F
+            255,  10,  11,  12,  13,  14,  15, 255, 255, 255, 255, 255, 255, 255, 255, 255, // 0x60 - 0x6F ('a' to 'f')
+            255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, // 0x70 - 0x7F
+            255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, // 0x80 - 0x8F
+            255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, // 0x90 - 0x9F
+            255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, // 0xA0 - 0xAF
+            255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, // 0xB0 - 0xBF
+            255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, // 0xC0 - 0xCF
+            255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, // 0xD0 - 0xDF
+            255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, // 0xE0 - 0xEF
+            255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, // 0xF0 - 0xFF
+        };
+
+        template<int base> consteval std::int64_t bits_per_digit() noexcept { return 0; }
+        template<> consteval std::int64_t bits_per_digit<2>() noexcept { return 1; }
+        template<> consteval std::int64_t bits_per_digit<8>() noexcept { return 3; }
+        template<> consteval std::int64_t bits_per_digit<16>() noexcept { return 4; }
 
         template<int base>
         struct NumberCaps {
-            constexpr static std::size_t LONGEST_OUTPUT_STRING = longest_producible_int<base>();
-            using IntCharBuffer = std::array<char, LONGEST_OUTPUT_STRING>;
+            /// Number of bits per digit
+            constexpr static std::size_t BITS_PER_DIGIT = bits_per_digit<base>();
 
+            /// Maximum value that could admit one more digit...
+            constexpr static std::int64_t LARGEST_SHIFTABLE = std::numeric_limits<std::int64_t>::max() / base;
+
+            /// @brief True, if c is a digit.
             [[nodiscard]] constexpr static bool is_digit(const char c) noexcept {
-                static_assert(base > 1 && base <= 10);
-                return c >= '0' && c <= ('0' + base - 1);
+                if constexpr (base <= 10) {
+                    static_assert(base >= 1);
+                    return c >= '0' && c <= '0' + base - 1;
+                } else {
+                    static_assert(base <= 16);
+                    // Profiling indicated that branch misprediction of
+                    //  (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+                    // performed worse than the extra indirection.
+                    return DIGIT_VALUES[static_cast<unsigned char>(c)] < base;
+                }
             }
         };
-        template<> struct NumberCaps<16> {
-            constexpr static std::size_t LONGEST_OUTPUT_STRING = longest_producible_int<16>();
-            using IntCharBuffer = std::array<char, LONGEST_OUTPUT_STRING>;
 
-            [[nodiscard]] constexpr static bool is_digit(const char c) noexcept {
-                return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
-            }
-        };
 
         /// @brief Gets the first character that is not a digit in base, or npos if there is no such character.
         template<int base>
@@ -75,91 +100,38 @@ namespace TOMatL {
             return {str.length(), is_float};
         }
 
-        template<int base>
-        NumberCaps<base>::IntCharBuffer do_extract_int_char_buff(std::string_view line, std::size_t& write_cursor, std::size_t& read_cursor) {
-            typename NumberCaps<base>::IntCharBuffer output; // NOLINT(*-pro-type-member-init)
+        std::array<char, 20> do_extract_int_char_buff(std::string_view line, std::size_t& write_cursor, std::size_t& read_cursor) {
+            std::array<char, 20> output; // NOLINT(*-pro-type-member-init)
             write_cursor = 0;
             const std::size_t initial_read_cursor = read_cursor;
 
             if (line.starts_with('+')) {
                 // Leading + forbidden outside of base 10
-                if constexpr (base != 10) {
-                    write_cursor = 0;
-                    read_cursor = initial_read_cursor;
-                    return output;
-                }
-                // But we do not copy into our buffer, as from_chars doesn't admit it.
+                            // But we do not copy into our buffer, as from_chars doesn't admit it.
                 read_cursor += 1;
                 line.remove_prefix(1);
             } else if (line.starts_with('-')) {
                 // Leading - forbidden outside of base 10
-                if constexpr (base != 10) {
-                    write_cursor = 0;
-                    read_cursor = initial_read_cursor;
-                    return output;
-                }
+
                 read_cursor += 1;
                 line.remove_prefix(1);
                 output[write_cursor++] = '-';
             }
 
-            // In base 10 only, number must be zero if it starts with zero.
-            if constexpr (base == 10) {
-                // TOML generally disallows leading zeros in base 10.
-                if (line.starts_with('0')) { // Thus, any 0 must be singleton 0, +0 or -0 (all "0")
-                    output[0] = '0';
-                    write_cursor = 1;
-                    read_cursor += 1;
-                    return output;
-                }
-            } else {
-
-                bool trimmed_zeros = false;
-                bool trailing_underscore = false;
-
-                // Otherwise, skip leading zeros as irrelevant
-                auto first_nonzero = std::min(line.find_first_not_of('0'), line.length());
-                while (first_nonzero > 0) {
-                    trimmed_zeros = true;
-                    read_cursor += first_nonzero;
-                    line.remove_prefix(first_nonzero);
-
-                    // If next char is underscore, also consume that and keep going...
-                    if (!line.empty() && line.at(0) == '_') {
-                        read_cursor += 1;
-                        line.remove_prefix(1);
-                        trailing_underscore = true;
-                    } else {
-                        trailing_underscore = false;
-                    }
-                    first_nonzero = std::min(line.find_first_not_of('0'), line.length());
-                }
-
-                // If we trimmed at all...
-                if (trimmed_zeros) {
-
-                    // Early exit if trailing or double underscore found
-                    if (trailing_underscore && (line.empty() || (line.at(0) == '_'))) {
-                        read_cursor = 0;
-                        write_cursor = 0;
-                        return output;
-                    }
-
-                    // Early exit if string is functionally zero
-                    if (line.empty() || !NumberCaps<base>::is_digit(line.at(0))) {
-                        output[0] = '0';
-                        write_cursor = 1;
-                        return output;
-                    }
-                }
+            // TOML generally disallows leading zeros in base 10.
+            if (line.starts_with('0')) { // Thus, any 0 must be singleton 0, +0 or -0 (all "0")
+                output[0] = '0';
+                write_cursor = 1;
+                read_cursor += 1;
+                return output;
             }
 
             bool underscored_allowed = false;
             // Consume until we reach something that isn't a number or an underscore
             while (!line.empty()) {
-                if (const auto next_chunk = count_leading_digits<base>(line); next_chunk >= 1) {
+                if (const auto next_chunk = count_leading_digits<10>(line); next_chunk >= 1) {
 
-                    if (write_cursor + next_chunk > NumberCaps<base>::LONGEST_OUTPUT_STRING) {
+                    if (write_cursor + next_chunk > 20) {
                         read_cursor = initial_read_cursor;
                         write_cursor = 0;
                         return output;
@@ -192,9 +164,44 @@ namespace TOMatL {
 
         template<int base>
         std::optional<std::int64_t> do_parse_int(const std::string_view line, std::size_t * consumed = nullptr) {
+            std::int64_t output = 0;
+            std::size_t read_cursor = 0;
+            bool read_digit_last = false;
+
+            for (const std::size_t length = line.length(); read_cursor < length; ++read_cursor) {
+                // Cannot fit any more digits into int64_t
+                if (output > NumberCaps<base>::LARGEST_SHIFTABLE) {
+                    if (consumed) { *consumed = 0; }
+                    return std::nullopt;
+                }
+
+                // Read character:
+                const char next_char = line.at(read_cursor);
+                if (const auto val = static_cast<std::int64_t>(DIGIT_VALUES[next_char]); val < base) {
+                    output = (output << NumberCaps<base>::BITS_PER_DIGIT) | val;
+                    read_digit_last = true;
+                } else if ((next_char == '_') && read_digit_last) {
+                    read_digit_last = false;
+                } else {
+                     break;
+                }
+            }
+
+            // Started/ended with _, or contained double __:
+            if (!read_digit_last) {
+                if (consumed) { *consumed = 0; }
+                return std::nullopt;
+            }
+
+            if (consumed) { *consumed = read_cursor; }
+            return output;
+        }
+
+        template<>
+        std::optional<std::int64_t> do_parse_int<10>(const std::string_view line, std::size_t * consumed) {
             std::size_t read_cursor = 0;
             std::size_t write_cursor = 0;
-            auto extracted_buf = do_extract_int_char_buff<base>(line, write_cursor, read_cursor);
+            const auto extracted_buf = do_extract_int_char_buff(line, write_cursor, read_cursor);
 
             // If string extraction failed:
             if (write_cursor <= 0) {
@@ -206,7 +213,7 @@ namespace TOMatL {
             std::int64_t value;
             const char * str_begin = extracted_buf.begin();
             const char * str_end = str_begin + write_cursor;
-            const auto result = std::from_chars(str_begin, str_end, value, base);
+            const auto result = std::from_chars(str_begin, str_end, value, 10);
 
             // If parse failed:
             if (result.ec != std::errc() || result.ptr != str_end) {
@@ -524,20 +531,17 @@ namespace TOMatL {
 
         // Does string lead with a base indicator?
         if (line.starts_with("0x")) { // Commit to hexadecimal integer
-            auto [definitive_number_end, _] = count_numerical_chars<16>(line, 2);
-            if (auto result = do_parse_int<16>(line.substr(2, definitive_number_end - 2), consumed); result.has_value()) {
+            if (auto result = do_parse_int<16>(line.substr(2), consumed); result.has_value()) {
                 if (consumed) { *consumed += 2; /* 0x */ }
                 return result.value();
             }
         } else if (line.starts_with("0o")) { // Commit to octal integer
-            auto [definitive_number_end, _] = count_numerical_chars<8>(line, 2);
-            if (auto result = do_parse_int<8>(line.substr(2, definitive_number_end - 2), consumed); result.has_value()) {
+            if (auto result = do_parse_int<8>(line.substr(2), consumed); result.has_value()) {
                 if (consumed) { *consumed += 2; /* 0o */ }
                 return result.value();
             }
         } else if (line.starts_with("0b")) { // Commit to binary integer
-            auto [definitive_number_end, _] = count_numerical_chars<2>(line,2);
-            if (auto result = do_parse_int<2>(line.substr(2, definitive_number_end - 2), consumed); result.has_value()) {
+            if (auto result = do_parse_int<2>(line.substr(2), consumed); result.has_value()) {
                 if (consumed) { *consumed += 2; /* 0b */ }
                 return result.value();
             }

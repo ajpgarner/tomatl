@@ -76,6 +76,7 @@ namespace TOMatL::Tests {
         assert_parse_int("1_234_567", 9, 1234567);
         assert_parse_int("0o0127_3413", 11, 01273413); // NB: octal
         assert_parse_int("0o0000_0001", 11, 1);
+        assert_parse_int("0x0_7", 5, 7);
         assert_parse_int("0b001012", 7, 0b101); // 2 is not included
     }
 
@@ -152,6 +153,7 @@ namespace TOMatL::Tests {
         assert_parse<std::int64_t>("0", 1, 0);
         assert_parse<std::int64_t>("+0", 2, 0);
         assert_parse<std::int64_t>("-0", 2, 0);
+        assert_parse<std::int64_t>("0x0000_0000", 11, 0);
         assert_parse<std::int64_t>("1234", 4, 1234);
         assert_parse<std::int64_t>("8785 trail", 4, 8785);
         assert_parse<std::int64_t>("+4567 trail", 5, 4567);
@@ -160,6 +162,8 @@ namespace TOMatL::Tests {
         assert_parse<std::int64_t>("-98765 ", 6, -98765);
         assert_parse<std::int64_t>("1_234_567", 9, 1234567);
         assert_parse<std::int64_t>("0o0127_3413", 11, 01273413); // NB: octal
+        assert_parse<std::int64_t>("0o0000_0001", 11, 1);
+        assert_parse<std::int64_t>("0x0_7", 5, 7);
         assert_parse<std::int64_t>("0b001012", 7, 0b101); // 2 is not included
 
         // Booleans
