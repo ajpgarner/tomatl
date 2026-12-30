@@ -130,7 +130,7 @@ namespace TOMatL {
                 if (trimmed_zeros) {
 
                     // Early exit if trailing or double underscore found
-                    if (trailing_underscore && (line.empty() || (line.at('0') == '_'))) {
+                    if (trailing_underscore && (line.empty() || (line.at(0) == '_'))) {
                         read_cursor = 0;
                         write_cursor = 0;
                         return output;
