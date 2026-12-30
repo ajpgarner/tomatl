@@ -106,13 +106,9 @@ namespace TOMatL {
             const std::size_t initial_read_cursor = read_cursor;
 
             if (line.starts_with('+')) {
-                // Leading + forbidden outside of base 10
-                            // But we do not copy into our buffer, as from_chars doesn't admit it.
                 read_cursor += 1;
                 line.remove_prefix(1);
             } else if (line.starts_with('-')) {
-                // Leading - forbidden outside of base 10
-
                 read_cursor += 1;
                 line.remove_prefix(1);
                 output[write_cursor++] = '-';
@@ -139,11 +135,10 @@ namespace TOMatL {
                     }
 
                     underscored_allowed = true;
-                        // TODO: Or some memcpy-like alternative? Which would be quicker?
-                        std::copy(line.begin(), line.begin() + next_chunk, output.begin() + write_cursor);
-                        read_cursor += next_chunk;
-                        write_cursor += next_chunk;
-                        line.remove_prefix(next_chunk);
+                    std::copy(line.begin(), line.begin() + next_chunk, output.begin() + write_cursor);
+                    read_cursor += next_chunk;
+                    write_cursor += next_chunk;
+                    line.remove_prefix(next_chunk);
                 } else if (line.starts_with('_')) {
                         if (underscored_allowed) {
                             underscored_allowed = false;
@@ -261,7 +256,6 @@ namespace TOMatL {
 
             constexpr static bool append(BufferType& to, std::size_t& write_cursor, const std::string_view what) {
                 if (write_cursor + what.length() <= SHORT_FORM_CUTOFF) {
-                    // TODO: Or memcopy like function if faster? Or std::ranges::copy ??
                     std::copy(what.begin(), what.end(), to.data() + write_cursor);
                     write_cursor += what.length();
                     return true;

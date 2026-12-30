@@ -78,6 +78,12 @@ namespace TOMatL::Tests {
         assert_parse_int("0o0000_0001", 11, 1);
         assert_parse_int("0x0_7", 5, 7);
         assert_parse_int("0b001012", 7, 0b101); // 2 is not included
+
+        // Close to, and at, overflow
+        assert_parse_int("0x7fffffffffffffff trail", 18, 0x7fffffffffffffff);
+        assert_parse_int("0o777777777777777777777, 1", 23, 0777777777777777777777); // NB: octal
+        EXPECT_FALSE(NumberParser::parse_int("0x8000000000000000").has_value());
+        assert_parse_int("0x1\xc3\xa9", 3, 1); // Tailing chars not part of number!
     }
 
     TEST(NumberParser, ParseDouble) {
@@ -165,6 +171,12 @@ namespace TOMatL::Tests {
         assert_parse<std::int64_t>("0o0000_0001", 11, 1);
         assert_parse<std::int64_t>("0x0_7", 5, 7);
         assert_parse<std::int64_t>("0b001012", 7, 0b101); // 2 is not included
+
+        // Close to, and at, overflow
+        assert_parse<std::int64_t>("0x7fffffffffffffff trail", 18, 0x7fffffffffffffff);
+        assert_parse<std::int64_t>("0o777777777777777777777, 1", 23, 0777777777777777777777); // NB: octal
+        EXPECT_TRUE(std::holds_alternative<NumberParser::DidNotParse>(NumberParser::operator()("0x8000000000000000")));
+        assert_parse<std::int64_t>("0x1\xc3\xa9", 3, 1); // Tailing chars not part of number!
 
         // Booleans
         assert_parse<bool>("true", 4,  true);
