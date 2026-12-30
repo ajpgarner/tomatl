@@ -84,6 +84,13 @@ namespace TOMatL::Tests {
         assert_parse_int("0o777777777777777777777, 1", 23, 0777777777777777777777); // NB: octal
         EXPECT_FALSE(NumberParser::parse_int("0x8000000000000000").has_value());
         assert_parse_int("0x1\xc3\xa9", 3, 1); // Tailing chars not part of number!
+
+        // Invalid
+        EXPECT_FALSE(NumberParser::parse_int("1_").has_value());
+        EXPECT_FALSE(NumberParser::parse_int("1_000_").has_value());
+        EXPECT_FALSE(NumberParser::parse_int("1__23").has_value());
+        EXPECT_FALSE(NumberParser::parse_int("_10").has_value());
+
     }
 
     TEST(NumberParser, ParseDouble) {
@@ -177,6 +184,12 @@ namespace TOMatL::Tests {
         assert_parse<std::int64_t>("0o777777777777777777777, 1", 23, 0777777777777777777777); // NB: octal
         EXPECT_TRUE(std::holds_alternative<NumberParser::DidNotParse>(NumberParser::operator()("0x8000000000000000")));
         assert_parse<std::int64_t>("0x1\xc3\xa9", 3, 1); // Tailing chars not part of number!
+
+        // Invalid ints
+        EXPECT_TRUE(std::holds_alternative<NumberParser::DidNotParse>(NumberParser::operator()("1_")));
+        EXPECT_TRUE(std::holds_alternative<NumberParser::DidNotParse>(NumberParser::operator()("1_000_")));
+        EXPECT_TRUE(std::holds_alternative<NumberParser::DidNotParse>(NumberParser::operator()("1__23")));
+        EXPECT_TRUE(std::holds_alternative<NumberParser::DidNotParse>(NumberParser::operator()("_10")));
 
         // Booleans
         assert_parse<bool>("true", 4,  true);

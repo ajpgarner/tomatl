@@ -100,7 +100,7 @@ namespace TOMatL {
             return {str.length(), is_float};
         }
 
-        std::array<char, 20> do_extract_int_char_buff(std::string_view line, std::size_t& write_cursor, std::size_t& read_cursor) {
+        std::array<char, 20> extract_base10_int_buffer(std::string_view line, std::size_t& write_cursor, std::size_t& read_cursor) {
             std::array<char, 20> output; // NOLINT(*-pro-type-member-init)
             write_cursor = 0;
             const std::size_t initial_read_cursor = read_cursor;
@@ -122,37 +122,33 @@ namespace TOMatL {
                 return output;
             }
 
-            bool underscored_allowed = false;
+            bool last_read_digits = false;
             // Consume until we reach something that isn't a number or an underscore
             while (!line.empty()) {
                 if (const auto next_chunk = count_leading_digits<10>(line); next_chunk >= 1) {
-
                     if (write_cursor + next_chunk > 20) {
                         read_cursor = initial_read_cursor;
                         write_cursor = 0;
                         return output;
                         // throw std::runtime_error{"Number too long to parse."};
                     }
-
-                    underscored_allowed = true;
+                    last_read_digits = true;
                     std::copy(line.begin(), line.begin() + next_chunk, output.begin() + write_cursor);
                     read_cursor += next_chunk;
                     write_cursor += next_chunk;
                     line.remove_prefix(next_chunk);
-                } else if (line.starts_with('_')) {
-                        if (underscored_allowed) {
-                            underscored_allowed = false;
-                            line.remove_prefix(1);
-                            read_cursor += 1;
-                        } else {
-                            read_cursor = initial_read_cursor;
-                            write_cursor = 0;
-                            return output;
-                            // throw std::runtime_error{"Unexpected underscore while reading number."};
-                        }
+                } else if (line.starts_with('_') && last_read_digits) {
+                    last_read_digits = false;
+                    line.remove_prefix(1);
+                    read_cursor += 1;
                 } else { // Number finished!
-                        break;
+                    break;
                 }
+            }
+
+            if (!last_read_digits) {
+                read_cursor = initial_read_cursor;
+                write_cursor = 0;
             }
             return output;
         }
@@ -195,7 +191,7 @@ namespace TOMatL {
         std::optional<std::int64_t> do_parse_int<10>(const std::string_view line, std::size_t * consumed) {
             std::size_t read_cursor = 0;
             std::size_t write_cursor = 0;
-            const auto extracted_buf = do_extract_int_char_buff(line, write_cursor, read_cursor);
+            const auto extracted_buf = extract_base10_int_buffer(line, write_cursor, read_cursor);
 
             // If string extraction failed:
             if (write_cursor <= 0) {

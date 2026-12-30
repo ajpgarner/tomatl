@@ -223,7 +223,7 @@ namespace TOMatL {
         }
         // mm
         const auto parsed_minutes = try_read(line.substr(3, 2), 2);
-        if (!parsed_minutes.has_value()) {
+        if (!parsed_minutes.has_value() || (*parsed_minutes >= 60)) {
             return std::nullopt;
         }
 
