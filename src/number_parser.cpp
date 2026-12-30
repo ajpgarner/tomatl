@@ -169,15 +169,14 @@ namespace TOMatL {
             bool read_digit_last = false;
 
             for (const std::size_t length = line.length(); read_cursor < length; ++read_cursor) {
-                // Cannot fit any more digits into int64_t
-                if (output > NumberCaps<base>::LARGEST_SHIFTABLE) {
-                    if (consumed) { *consumed = 0; }
-                    return std::nullopt;
-                }
-
                 // Read character:
-                const char next_char = line.at(read_cursor);
+                const auto next_char = static_cast<unsigned char>(line.at(read_cursor));
                 if (const auto val = static_cast<std::int64_t>(DIGIT_VALUES[next_char]); val < base) {
+                    // Cannot fit any more digits into int64_t
+                    if (output > NumberCaps<base>::LARGEST_SHIFTABLE) {
+                        if (consumed) { *consumed = 0; }
+                        return std::nullopt;
+                    }
                     output = (output << NumberCaps<base>::BITS_PER_DIGIT) | val;
                     read_digit_last = true;
                 } else if ((next_char == '_') && read_digit_last) {
