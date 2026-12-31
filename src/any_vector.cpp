@@ -22,6 +22,9 @@ namespace TOMatL {
     }
 
     AnyValue& AnyVector::push_back(AnyValue val) {
+        if (std::holds_alternative<TableIdx>(val)) { [[unlikely]]
+             throw std::logic_error("Cannot manually push a TableIdx to AnyVector.");
+         }
         return m_values.emplace_back(std::move(val));
     }
 
@@ -33,18 +36,18 @@ namespace TOMatL {
     }
 
     template<> Table& AnyVector::at<Table>(const std::size_t index) {
-        auto& variant = m_values[index];
+        auto& variant = m_values.at(index);
         if (auto idx_ptr = std::get_if<TableIdx>(&variant); idx_ptr != nullptr) {
-            return *m_tables[idx_ptr->idx];
+            return *m_tables[idx_ptr->idx]; // In range, so long as we control who pushes TableIdx to vector.
         }
         throw std::runtime_error{std::format("Element at index {} was not of expected type.", index)};
     }
 
     template<> [[nodiscard]] const Table& AnyVector::at<Table>(const std::size_t index) const {
-        auto& variant = m_values[index];
+        auto& variant = m_values.at(index);
         if (auto idx_ptr = std::get_if<TableIdx>(&variant); idx_ptr != nullptr) {
-            return *m_tables[idx_ptr->idx];
+            return *m_tables[idx_ptr->idx]; // In range, so long as we control who pushes TableIdx to vector.
         }
         throw std::runtime_error{std::format("Element at index {} was not of expected type.", index)};
-}
+    }
 }

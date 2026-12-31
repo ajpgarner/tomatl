@@ -56,6 +56,8 @@ export namespace TOMatL {
         }
 
         /// @brief Adds a value to the back of the vector.
+        /// @param val The value to add.
+        /// @pre val must not hold a TableIdx (push an owning pointer to Table instead).
         AnyValue& push_back(AnyValue val);
 
         /// @brief Adds a subtable to the back of the vector
@@ -68,7 +70,7 @@ export namespace TOMatL {
         /// @return Reference to the requested object.
         template<typename expected>
         [[nodiscard]] constexpr expected& at(const std::size_t index) {
-            auto& variant = m_values[index];
+            auto& variant = m_values.at(index);
             if (auto val_ptr = get_if<expected>(&variant); val_ptr) {
                 return *val_ptr;
             }
@@ -81,7 +83,7 @@ export namespace TOMatL {
         /// @return Reference to the requested object.
         template<typename expected>
         [[nodiscard]] constexpr const expected& at(const std::size_t index) const {
-            auto& variant = m_values[index];
+            auto& variant = m_values.at(index);
             if (const auto val_ptr = get_if<expected>(&variant); val_ptr) {
                 return *val_ptr;
             }
@@ -116,6 +118,7 @@ export namespace TOMatL {
     /// @see also AnyVector, which admits an anonymous array of tables.
     class TableArray {
     public:
+        /// @brief Creates a new table at the back of the array.
         Table& emplace_back();
 
         [[nodiscard]] constexpr Table& operator[](const std::size_t index) {
@@ -127,7 +130,10 @@ export namespace TOMatL {
         [[nodiscard]] std::size_t size() const noexcept { return m_subtables.size(); }
         [[nodiscard]] bool empty() const noexcept { return m_subtables.empty(); }
 
+        /// @pre Table array must have at least one table.
         [[nodiscard]] Table& back() noexcept { return *m_subtables.back(); }
+
+        /// @pre Table array must have at least one table.
         [[nodiscard]] const Table& back() const noexcept { return *m_subtables.back(); }
 
     private:
